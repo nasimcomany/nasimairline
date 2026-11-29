@@ -4,9 +4,23 @@ Serializers for bookings app
 from rest_framework import serializers
 from rest_framework.fields import SerializerMethodField
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 from .models import Booking, Passenger, BookingExtra
 from flights.serializers import FlightSerializer
 from accounts.serializers import UserSerializer
+
+
+def _days_until_flight(booking):
+    flight = getattr(booking, 'flight', None)
+    if flight is None:
+        return None
+    departure = getattr(flight, 'departure_time', None)
+    if departure is None:
+        return None
+    if timezone.is_naive(departure):
+        departure = timezone.make_aware(departure, timezone.get_current_timezone())
+    today = timezone.localtime(timezone.now()).date()
+    return (timezone.localtime(departure).date() - today).days
 
 
 class BaseBookingSerializer(serializers.ModelSerializer):
@@ -112,6 +126,9 @@ class BookingSerializer(BaseBookingSerializer):
         """Check if booking can be modified"""
         return obj.can_modify()
 
+    def get_days_until_flight(self, obj):
+        return _days_until_flight(obj)
+
 
 class BookingDetailSerializer(BaseBookingSerializer):
     """
@@ -162,6 +179,15 @@ class BookingDetailSerializer(BaseBookingSerializer):
     def get_can_modify(self, obj):
         """Check if booking can be modified"""
         return obj.can_modify()
+
+    def get_days_until_flight(self, obj):
+        return _days_until_flight(obj)
+
+    def get_refund_amount(self, obj):
+        if not getattr(obj, 'flight', None):
+            return None
+        from .utils import calculate_refund_amount
+        return calculate_refund_amount(obj)
 
 
 class BookingCreateSerializer(serializers.ModelSerializer):

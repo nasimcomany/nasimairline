@@ -49,6 +49,9 @@ class AirportSerializer(BaseFlightSerializer):
         """Return full airport name"""
         return obj.get_full_name()
 
+    def get_is_popular(self, obj):
+        return obj.flight_count > 100
+
 
 class AirportDetailSerializer(BaseFlightSerializer):
     """
@@ -168,8 +171,6 @@ class FlightSerializer(BaseFlightSerializer):
     route = SerializerMethodField()
     is_available = SerializerMethodField()
     lowest_price = SerializerMethodField()
-    departure_date = serializers.DateField(source='departure_time.date', read_only=True)
-    arrival_date = serializers.DateField(source='arrival_time.date', read_only=True)
     
     class Meta(BaseFlightSerializer.Meta):
         model = Flight
@@ -196,6 +197,17 @@ class FlightSerializer(BaseFlightSerializer):
         """Return route string"""
         return obj.get_route()
 
+    def get_is_available(self, obj):
+        return obj.is_available('ECONOMY', 1)
+
+    def get_lowest_price(self, obj):
+        prices = [
+            float(obj.economy_price),
+            float(obj.business_price),
+            float(obj.first_class_price),
+        ]
+        return min(prices)
+
 
 class FlightDetailSerializer(BaseFlightSerializer):
     """
@@ -209,8 +221,6 @@ class FlightDetailSerializer(BaseFlightSerializer):
     is_available = SerializerMethodField()
     lowest_price = SerializerMethodField()
     occupancy_rate = SerializerMethodField()
-    departure_date = serializers.DateField(source='departure_time.date', read_only=True)
-    arrival_date = serializers.DateField(source='arrival_time.date', read_only=True)
     
     class Meta(BaseFlightSerializer.Meta):
         model = Flight
