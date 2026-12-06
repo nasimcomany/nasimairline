@@ -10,6 +10,7 @@ import { cities } from '../data/cities';
 import bookingService from '../services/bookingService';
 import { authService } from '../services/authService';
 import { getFlightSaleState, getFlightSaleCopy, FlightSaleState } from '../services/niraApi';
+import { formatUiTicketPrice } from '../utils/ticketPriceDisplay';
 import {
   PaperAirplaneIcon,
   ClockIcon,
@@ -911,11 +912,7 @@ const BookingDetailsPage: React.FC = () => {
                         {t('passengers.adult')} ({passengers.filter(p => p.type === 'adult').length}):
                       </span>
                       <span className="font-bold" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif', direction: language === 'en' ? 'ltr' : 'rtl' }}>
-                        {language === 'en' 
-                          ? ((flight.basePrice?.adult || 0) * passengers.filter(p => p.type === 'adult').length).toLocaleString('en-US')
-                          : language === 'ar'
-                          ? ((flight.basePrice?.adult || 0) * passengers.filter(p => p.type === 'adult').length).toLocaleString('ar-SA')
-                          : ((flight.basePrice?.adult || 0) * passengers.filter(p => p.type === 'adult').length).toLocaleString('fa-IR')} {t('flights.currency')}
+                        {formatUiTicketPrice((flight.basePrice?.adult || 0) * passengers.filter(p => p.type === 'adult').length, language)} {t('flights.currency')}
                       </span>
                     </div>
                   )}
@@ -925,11 +922,7 @@ const BookingDetailsPage: React.FC = () => {
                         {t('passengers.child')} ({passengers.filter(p => p.type === 'child').length}):
                       </span>
                       <span className="font-bold" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif', direction: language === 'en' ? 'ltr' : 'rtl' }}>
-                        {language === 'en' 
-                          ? ((flight.basePrice?.child || 0) * passengers.filter(p => p.type === 'child').length).toLocaleString('en-US')
-                          : language === 'ar'
-                          ? ((flight.basePrice?.child || 0) * passengers.filter(p => p.type === 'child').length).toLocaleString('ar-SA')
-                          : ((flight.basePrice?.child || 0) * passengers.filter(p => p.type === 'child').length).toLocaleString('fa-IR')} {t('flights.currency')}
+                        {formatUiTicketPrice((flight.basePrice?.child || 0) * passengers.filter(p => p.type === 'child').length, language)} {t('flights.currency')}
                       </span>
                     </div>
                   )}
@@ -939,11 +932,7 @@ const BookingDetailsPage: React.FC = () => {
                         {t('passengers.infant')} ({passengers.filter(p => p.type === 'infant').length}):
                       </span>
                       <span className="font-bold" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif', direction: language === 'en' ? 'ltr' : 'rtl' }}>
-                        {language === 'en' 
-                          ? ((flight.basePrice?.infant || 0) * passengers.filter(p => p.type === 'infant').length).toLocaleString('en-US')
-                          : language === 'ar'
-                          ? ((flight.basePrice?.infant || 0) * passengers.filter(p => p.type === 'infant').length).toLocaleString('ar-SA')
-                          : ((flight.basePrice?.infant || 0) * passengers.filter(p => p.type === 'infant').length).toLocaleString('fa-IR')} {t('flights.currency')}
+                        {formatUiTicketPrice((flight.basePrice?.infant || 0) * passengers.filter(p => p.type === 'infant').length, language)} {t('flights.currency')}
                       </span>
                     </div>
                   )}
@@ -969,11 +958,7 @@ const BookingDetailsPage: React.FC = () => {
                         {t('booking.payableAmount')}
                       </span>
                       <span className="text-xl sm:text-2xl font-bold text-blue-900" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif', direction: language === 'en' ? 'ltr' : 'rtl' }}>
-                        {language === 'en' 
-                          ? totalPrice.toLocaleString('en-US')
-                          : language === 'ar'
-                          ? totalPrice.toLocaleString('ar-SA')
-                          : totalPrice.toLocaleString('fa-IR')} {t('flights.currency')}
+                        {formatUiTicketPrice(totalPrice, language)} {t('flights.currency')}
                       </span>
                     </div>
                   </div>

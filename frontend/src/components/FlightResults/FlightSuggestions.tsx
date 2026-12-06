@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { FlightSuggestion, getFlightSuggestions } from '../../services/niraApi';
+import { formatUiTicketPrice } from '../../utils/ticketPriceDisplay';
 
 interface FlightSuggestionsProps {
   origin: string;
@@ -28,12 +29,6 @@ function cardIsPast(card: FlightSuggestion) {
   const [hour, minute] = (card.departure_time || '00:00').split(':').map(Number);
   const departure = new Date(parts[0], parts[1] - 1, parts[2], hour || 0, minute || 0);
   return departure.getTime() <= Date.now();
-}
-
-function formatPrice(price: number, language: string) {
-  if (language === 'en') return price.toLocaleString('en-US');
-  if (language === 'ar') return price.toLocaleString('ar-SA');
-  return price.toLocaleString('fa-IR');
 }
 
 function cityLabel(card: FlightSuggestion, code: 'origin' | 'destination', language: string) {
@@ -75,12 +70,12 @@ const SuggestionCard: React.FC<{ card: FlightSuggestion }> = ({ card }) => {
           {card.departure_time || '—'}
           {card.arrival_time ? ` – ${card.arrival_time}` : ''}
         </div>
-        {card.price > 0 ? (
-          <div dir="ltr">
-            <div className="text-base font-bold text-blue-900" style={font}>{formatPrice(card.price, language)}</div>
-            <div className="text-xs text-gray-500" style={font}>{t('flights.currency')}</div>
+        <div dir="ltr">
+          <div className="text-base font-bold text-blue-900" style={font}>
+            {formatUiTicketPrice(card.price, language)}
           </div>
-        ) : null}
+          <div className="text-xs text-gray-500" style={font}>{t('flights.currency')}</div>
+        </div>
       </div>
     </div>
   );

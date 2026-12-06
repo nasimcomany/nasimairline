@@ -18,6 +18,7 @@ import CustomSelect from '../components/CustomSelect/CustomSelect';
 import { useLanguage } from '../contexts/LanguageContext';
 import { checkAvailability, FlightAvailability, filterListedNiraFlights, getFlightSaleState, getFlightSaleCopy, FlightSaleState } from '../services/niraApi';
 import FlightSuggestions from '../components/FlightResults/FlightSuggestions';
+import { formatUiTicketPrice } from '../utils/ticketPriceDisplay';
 
 interface Flight {
   id: string;
@@ -362,11 +363,7 @@ const FlightResultsPage: React.FC = () => {
                           </div>
                           <div className="text-right sm:text-left shrink-0" style={{ direction: language === 'en' ? 'ltr' : 'rtl' }}>
                             <div className="text-2xl sm:text-3xl font-bold text-blue-900" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif' }}>
-                              {language === 'en'
-                                ? flight.price.toLocaleString('en-US')
-                                : language === 'ar'
-                                ? flight.price.toLocaleString('ar-SA')
-                                : flight.price.toLocaleString('fa-IR')}
+                              {formatUiTicketPrice(flight.price, language)}
                             </div>
                             <div className="text-sm text-gray-500" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif', direction: language === 'en' ? 'ltr' : 'rtl' }}>
                               {t('flights.currency')}

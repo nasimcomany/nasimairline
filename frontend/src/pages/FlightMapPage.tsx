@@ -8,6 +8,7 @@ import 'react-datepicker/dist/react-datepicker.css';
 import { IranMap } from 'react-iran-map';
 import NeighboringCountryMap from '../components/Maps/NeighboringCountryMap';
 import { formatDateByLanguage, getCurrentDateFormatted, toLocalDateISO, toPersianDigits } from '../utils/dateFormatter';
+import { formatUiTicketPrice } from '../utils/ticketPriceDisplay';
 import { 
   MapPinIcon,
   CalendarDaysIcon,
@@ -811,11 +812,7 @@ const FlightMapPage: React.FC = () => {
                         </div>
                         <div className="text-right" style={{ direction: language === 'en' ? 'ltr' : 'rtl' }}>
                           <div className="text-3xl font-bold text-blue-900" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif' }}>
-                            {language === 'en'
-                              ? flight.price.toLocaleString('en-US')
-                              : language === 'ar'
-                              ? flight.price.toLocaleString('ar-SA')
-                              : flight.price.toLocaleString('fa-IR')}
+                            {formatUiTicketPrice(flight.price, language)}
                           </div>
                           <div className="text-sm text-gray-500" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif' }}>
                             {t('flights.currency')}

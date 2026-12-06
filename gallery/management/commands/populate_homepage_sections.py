@@ -131,7 +131,7 @@ class Command(BaseCommand):
             ),
             'description_ar': 'عزّز تجربتك في السفر جوّاً مع "نسيم".',
             'description_en': 'Enhance your flight experience with Nasim.',
-            'link_url': '/membership',
+            'link_url': '/survey',
         }])
         # Heal old placeholder SURVEY titles so admin + site share the same copy
         self._heal_survey_placeholder_from_config()

@@ -10,8 +10,13 @@ import {
   UserGroupIcon,
   CheckCircleIcon
 } from '@heroicons/react/24/outline';
+import { SHOW_TICKET_PRICES_ON_SITE, SEAT_BOOKING_ENABLED } from '../config/ticketDisplay';
+import { formatUiTicketPrice } from '../utils/ticketPriceDisplay';
+import SeatReservationNotice from '../components/booking/SeatReservationNotice';
+import { useLanguage } from '../contexts/LanguageContext';
 
 const BookingPage: React.FC = () => {
+  const { t, language } = useLanguage();
   // Form state
   const [passengerInfo, setPassengerInfo] = useState({
     firstName: '',
@@ -268,36 +273,42 @@ const BookingPage: React.FC = () => {
             <div className="mb-6">
               <h3 className="text-white font-semibold mb-4 text-sm persian-font-vazir flex items-center gap-2">
                 <UserGroupIcon className="w-4 h-4" />
-                انتخاب صندلی
+                {t('booking.selectSeat')}
               </h3>
               
               <div className="bg-white/20 backdrop-blur-sm rounded-xl p-4 border border-white/30">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-white text-sm persian-font-vazir mb-1">
-                      صندلی‌های انتخاب شده: {selectedSeats.length > 0 ? selectedSeats.join(', ') : 'هیچ صندلی انتخاب نشده'}
-                    </div>
-                    {selectedSeats.length > 0 && (
-                      <div className="text-blue-200 text-xs persian-font-vazir">
-                        هزینه صندلی‌ها: ${selectedSeats.reduce((total, seat) => total + getSeatPrice(seat), 0)}
+                {SEAT_BOOKING_ENABLED ? (
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-white text-sm persian-font-vazir mb-1">
+                        {t('booking.selectedSeats')}: {selectedSeats.length > 0 ? selectedSeats.join(', ') : t('common.none')}
                       </div>
-                    )}
+                      {selectedSeats.length > 0 && SHOW_TICKET_PRICES_ON_SITE && (
+                        <div className="text-blue-200 text-xs persian-font-vazir">
+                          {t('booking.seatPrice')}: ${selectedSeats.reduce((total, seat) => total + getSeatPrice(seat), 0)}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowSeatModal(true)}
+                        className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-medium py-2 px-4 rounded-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl persian-font-vazir text-sm"
+                      >
+                        {t('booking.selectSeat')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShow3DViewer(true)}
+                        className="bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium py-2 px-4 rounded-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl persian-font-vazir text-sm"
+                      >
+                        {t('booking.view3D')}
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setShowSeatModal(true)}
-                      className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-medium py-2 px-4 rounded-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl persian-font-vazir text-sm"
-                    >
-                      انتخاب صندلی
-                    </button>
-                    <button
-                      onClick={() => setShow3DViewer(true)}
-                      className="bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium py-2 px-4 rounded-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl persian-font-vazir text-sm"
-                    >
-                      مشاهده فضای سه‌بعدی
-                    </button>
-                  </div>
-                </div>
+                ) : (
+                  <SeatReservationNotice />
+                )}
               </div>
             </div>
 
@@ -349,12 +360,14 @@ const BookingPage: React.FC = () => {
               </h3>
                 <div className="space-y-2 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-blue-200 persian-font-vazir">بلیط پرواز:</span>
-                  <span className="text-white persian-font-vazir">{flightInfo.price}</span>
+                  <span className="text-blue-200 persian-font-vazir">{t('booking.flightTicket')}:</span>
+                  <span className="text-white persian-font-vazir">
+                    {formatUiTicketPrice(0, language)} {t('flights.currency')}
+                  </span>
                 </div>
-                {selectedSeats.length > 0 && (
+                {SEAT_BOOKING_ENABLED && selectedSeats.length > 0 && SHOW_TICKET_PRICES_ON_SITE && (
                   <div className="flex justify-between">
-                    <span className="text-blue-200 persian-font-vazir">هزینه صندلی‌ها:</span>
+                    <span className="text-blue-200 persian-font-vazir">{t('booking.seatPrice')}:</span>
                     <span className="text-white persian-font-vazir">+${selectedSeats.reduce((total, seat) => total + getSeatPrice(seat), 0)}</span>
                   </div>
                 )}
@@ -380,10 +393,7 @@ const BookingPage: React.FC = () => {
                   <div className="flex justify-between">
                     <span className="text-white font-semibold persian-font-vazir">مجموع:</span>
                     <span className="text-white font-semibold persian-font-vazir">
-                      ${450 + selectedSeats.reduce((total, seat) => total + getSeatPrice(seat), 0) + 
-                        (extras.insurance ? 25 : 0) + 
-                        (extras.extraBaggage ? 35 : 0) + 
-                        (extras.meal ? 15 : 0)}
+                      {formatUiTicketPrice(0, language)} {t('flights.currency')}
                     </span>
                   </div>
                 </div>
@@ -399,7 +409,7 @@ const BookingPage: React.FC = () => {
       </div>
 
       {/* Seat Selection Modal */}
-      {showSeatModal && (
+      {showSeatModal && SEAT_BOOKING_ENABLED && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           {/* Backdrop */}
           <div 

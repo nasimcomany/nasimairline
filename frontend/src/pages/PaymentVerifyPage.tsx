@@ -5,6 +5,7 @@ import { paymentService } from '../services/paymentService';
 import bookingService from '../services/bookingService';
 import { generateTicketPDF } from '../utils/pdfGenerator';
 import { useLanguage } from '../contexts/LanguageContext';
+import { formatUiTicketPrice } from '../utils/ticketPriceDisplay';
 import { cities } from '../data/cities';
 import {
   CheckCircleIcon,
@@ -265,11 +266,7 @@ const PaymentVerifyPage: React.FC = () => {
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-600" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif', direction: language === 'en' ? 'ltr' : 'rtl' }}>{t('payment.paidAmount')}</span>
                         <span className="font-bold text-green-600" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif', direction: language === 'en' ? 'ltr' : 'rtl' }}>
-                          {language === 'en' 
-                            ? Number(bookingData.totalPrice || 0).toLocaleString('en-US')
-                            : language === 'ar'
-                            ? Number(bookingData.totalPrice || 0).toLocaleString('ar-SA')
-                            : Number(bookingData.totalPrice || 0).toLocaleString('fa-IR')} {t('flights.currency')}
+                          {formatUiTicketPrice(bookingData.totalPrice, language)} {t('flights.currency')}
                         </span>
                       </div>
                     </div>

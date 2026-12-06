@@ -5,6 +5,7 @@ import { paymentService } from '../services/paymentService';
 import { useLanguage } from '../contexts/LanguageContext';
 import { cities } from '../data/cities';
 import { getFlightSaleState, getFlightSaleCopy, FlightSaleState } from '../services/niraApi';
+import { formatUiTicketPrice } from '../utils/ticketPriceDisplay';
 import {
   CreditCardIcon,
   ShieldCheckIcon,
@@ -203,11 +204,7 @@ const PaymentPage: React.FC = () => {
                       {t('booking.payableAmount')}
                     </span>
                     <span className="text-lg sm:text-xl font-bold text-blue-900 break-words" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif', direction: language === 'en' ? 'ltr' : 'rtl' }}>
-                      {language === 'en' 
-                        ? totalPrice.toLocaleString('en-US')
-                        : language === 'ar'
-                        ? totalPrice.toLocaleString('ar-SA')
-                        : totalPrice.toLocaleString('fa-IR')} {t('flights.currency')}
+                      {formatUiTicketPrice(totalPrice, language)} {t('flights.currency')}
                     </span>
                   </div>
                 </div>

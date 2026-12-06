@@ -467,24 +467,24 @@ ALWAYS_NOTIFY_EMAILS = [
     if email.strip()
 ]
 
-# Complaint / انتقادات و پیشنهادات — فقط این لیست (بدون ALWAYS_NOTIFY)
+# Complaint — صفحه /tickets (فرم شکایت). env: COMPLAINT_NOTIFICATION_EMAILS
 COMPLAINT_NOTIFICATION_EMAILS = [
     email.strip() for email in
     os.environ.get(
         'COMPLAINT_NOTIFICATION_EMAILS',
-        'grifindorekamyar@gmail.com,info@nasimair.com',
+        'info@nasimair.com,publicrelation@nasimair.com',
     ).split(',')
     if email.strip()
 ]
 if not COMPLAINT_NOTIFICATION_EMAILS:
-    COMPLAINT_NOTIFICATION_EMAILS = ['grifindorekamyar@gmail.com', 'info@nasimair.com']
+    COMPLAINT_NOTIFICATION_EMAILS = ['info@nasimair.com', 'publicrelation@nasimair.com']
 
-# Survey Form — فقط این لیست (بدون ALWAYS_NOTIFY). پیش‌فرض: همان شکایت
+# Survey — فرم نظرسنجی (/survey). env: SURVEY_NOTIFICATION_EMAILS
 SURVEY_NOTIFICATION_EMAILS = [
     email.strip() for email in
     os.environ.get(
         'SURVEY_NOTIFICATION_EMAILS',
-        'grifindorekamyar@gmail.com,info@nasimair.com',
+        'info@nasimair.com,publicrelation@nasimair.com',
     ).split(',')
     if email.strip()
 ]
@@ -503,16 +503,17 @@ CABIN_SAFETY_NOTIFICATION_EMAILS = [
 if not CABIN_SAFETY_NOTIFICATION_EMAILS:
     CABIN_SAFETY_NOTIFICATION_EMAILS = ['grifindorekamyar@gmail.com', 'safety@nasimair.com']
 
+# SHOR — /safety-report/safety. env: SAFETY_HAZARD_NOTIFICATION_EMAILS
 SAFETY_HAZARD_NOTIFICATION_EMAILS = [
     email.strip() for email in
     os.environ.get(
         'SAFETY_HAZARD_NOTIFICATION_EMAILS',
-        'grifindorekamyar@gmail.com,safety@nasimair.com',
+        'info@nasimair.com,safety@nasimair.com',
     ).split(',')
     if email.strip()
 ]
 if not SAFETY_HAZARD_NOTIFICATION_EMAILS:
-    SAFETY_HAZARD_NOTIFICATION_EMAILS = list(CABIN_SAFETY_NOTIFICATION_EMAILS)
+    SAFETY_HAZARD_NOTIFICATION_EMAILS = ['info@nasimair.com', 'safety@nasimair.com']
 
 # Chat widget — ایمیل اعلان پیام کاربر (علاوه بر تلگرام/واتساپ)
 CHAT_NOTIFICATION_EMAILS = [

@@ -73,6 +73,28 @@ def drop_notification_emails(emails, *blocked):
     return out
 
 
+def notification_emails_from_settings(setting_attr: str, fallback=None):
+    """
+    Recipients for a dedicated form notification (complaint / survey / safety).
+    Uses only the Django setting (usually from env) — no ALWAYS_NOTIFY or owner CC.
+    """
+    raw = getattr(settings, setting_attr, None) or fallback or []
+    if isinstance(raw, str):
+        raw = [e.strip() for e in raw.split(',') if e.strip()]
+    seen = set()
+    out = []
+    for item in raw:
+        email = str(item).strip()
+        if not email:
+            continue
+        key = email.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(email)
+    return out
+
+
 def form_recipients(emails, *extra, exclude=None):
     """
     Recipient list for a single form.

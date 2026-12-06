@@ -6,6 +6,9 @@ import WeatherWidget from '../components/Weather/WeatherWidget';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useChat } from '../contexts/ChatContext';
 import galleryService, { HeroSlider, HomePageSectionItem, HomePageSectionConfig } from '../services/galleryService';
+import { SHOW_TICKET_PRICES_ON_SITE, SEAT_BOOKING_ENABLED } from '../config/ticketDisplay';
+import { formatUiTicketPrice } from '../utils/ticketPriceDisplay';
+import SeatReservationNotice from '../components/booking/SeatReservationNotice';
 import { 
   PaperAirplaneIcon, 
   BuildingOfficeIcon, 
@@ -459,7 +462,7 @@ const HomePage: React.FC = () => {
       description,
       buttonLabel,
       imageUrl,
-      linkUrl: survey?.link_url || '/membership',
+      linkUrl: survey?.link_url || '/survey',
     };
   }, [surveyItems, sectionConfigs, language, t, sectionsReady]);
 
@@ -1700,7 +1703,7 @@ const HomePage: React.FC = () => {
                           {card.to[language]}
                         </span>
                       </div>
-                      {card.price[language] ? (
+                      {SHOW_TICKET_PRICES_ON_SITE && card.price[language] ? (
                         <span className={`text-white/90 text-sm ${fontClass}`} style={{
                           fontFamily: language === 'fa' ? 'DigiHamishe, DigiHamisheBold, sans-serif' : language === 'en' ? 'Inter, sans-serif' : "'Noto Sans Arabic', sans-serif"
                         }}>
@@ -2191,32 +2194,38 @@ const HomePage: React.FC = () => {
               </h3>
               
               <div className="bg-white/20 backdrop-blur-sm rounded-xl p-4 border border-white/30">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className={`text-white text-sm ${fontClass} mb-1`}>
-                      {t('booking.selectedSeats')}: {selectedSeats.length > 0 ? selectedSeats.join(', ') : t('common.none')}
-                    </div>
-                    {selectedSeats.length > 0 && (
-                      <div className={`text-blue-200 text-xs ${fontClass}`}>
-                        {t('booking.seatPrice')}: ${selectedSeats.reduce((total, seat) => total + getSeatPrice(seat), 0)}
+                {SEAT_BOOKING_ENABLED ? (
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className={`text-white text-sm ${fontClass} mb-1`}>
+                        {t('booking.selectedSeats')}: {selectedSeats.length > 0 ? selectedSeats.join(', ') : t('common.none')}
                       </div>
-                    )}
+                      {selectedSeats.length > 0 && SHOW_TICKET_PRICES_ON_SITE && (
+                        <div className={`text-blue-200 text-xs ${fontClass}`}>
+                          {t('booking.seatPrice')}: ${selectedSeats.reduce((total, seat) => total + getSeatPrice(seat), 0)}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowSeatModal(true)}
+                        className={`bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-medium py-2 px-4 rounded-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl ${fontClass} text-sm`}
+                      >
+                        {t('booking.selectSeat')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShow3DViewer(true)}
+                        className={`bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium py-2 px-4 rounded-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl ${fontClass} text-sm`}
+                      >
+                        {t('booking.view3D')}
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setShowSeatModal(true)}
-                      className={`bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-medium py-2 px-4 rounded-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl ${fontClass} text-sm`}
-                    >
-                      {t('booking.selectSeat')}
-                    </button>
-                    <button
-                      onClick={() => setShow3DViewer(true)}
-                      className={`bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium py-2 px-4 rounded-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl ${fontClass} text-sm`}
-                    >
-                      {t('booking.view3D')}
-                    </button>
-                  </div>
-                </div>
+                ) : (
+                  <SeatReservationNotice />
+                )}
               </div>
             </div>
 
@@ -2269,9 +2278,11 @@ const HomePage: React.FC = () => {
                 <div className="space-y-2 text-xs">
                 <div className="flex justify-between">
                   <span className={`text-blue-200 ${fontClass}`}>{t('booking.flightTicket')}:</span>
-                  <span className={`text-white ${fontClass}`}>{flightInfo.price}</span>
+                  <span className={`text-white ${fontClass}`}>
+                    {formatUiTicketPrice(0, language)} {t('flights.currency')}
+                  </span>
                 </div>
-                {selectedSeats.length > 0 && (
+                {SEAT_BOOKING_ENABLED && selectedSeats.length > 0 && SHOW_TICKET_PRICES_ON_SITE && (
                   <div className="flex justify-between">
                     <span className={`text-blue-200 ${fontClass}`}>{t('booking.seatPrice')}:</span>
                     <span className={`text-white ${fontClass}`}>+${selectedSeats.reduce((total, seat) => total + getSeatPrice(seat), 0)}</span>
@@ -2299,10 +2310,7 @@ const HomePage: React.FC = () => {
                   <div className="flex justify-between">
                     <span className={`text-white font-semibold ${fontClass}`}>{t('booking.totalPrice')}:</span>
                     <span className={`text-white font-semibold ${fontClass}`}>
-                      ${450 + selectedSeats.reduce((total, seat) => total + getSeatPrice(seat), 0) + 
-                        (extras.insurance ? 25 : 0) + 
-                        (extras.extraBaggage ? 35 : 0) + 
-                        (extras.meal ? 15 : 0)}
+                      {formatUiTicketPrice(0, language)} {t('flights.currency')}
                     </span>
                   </div>
                 </div>
@@ -2687,9 +2695,15 @@ const HomePage: React.FC = () => {
                     {destination.description}
                   </p>
                   <div className="flex items-center justify-between">
-                    <div className={`text-gray-900 font-semibold text-sm ${fontClass}`}>
-                      {destination.price}
-                    </div>
+                    {SHOW_TICKET_PRICES_ON_SITE ? (
+                      <div className={`text-gray-900 font-semibold text-sm ${fontClass}`}>
+                        {destination.price}
+                      </div>
+                    ) : (
+                      <div className={`text-gray-900 font-semibold text-sm ${fontClass}`}>
+                        {formatUiTicketPrice(0, language)} {t('flights.currency')}
+                      </div>
+                    )}
                     <button className={`bg-blue-600 hover:bg-blue-700 text-white font-medium py-1.5 px-3 rounded-lg transition-colors ${fontClass} text-xs`}>
                       {t('common.view')}
                     </button>
@@ -2990,7 +3004,7 @@ const HomePage: React.FC = () => {
       </section>
 
       {/* Seat Selection Modal */}
-      {showSeatModal && (
+      {showSeatModal && SEAT_BOOKING_ENABLED && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto overscroll-contain">
           <div 
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"

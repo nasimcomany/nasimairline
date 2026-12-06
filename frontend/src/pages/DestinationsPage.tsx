@@ -1,6 +1,8 @@
 import React from 'react';
 import GlassmorphismHeader from '../components/Layout/GlassmorphismHeader';
 import { useLanguage } from '../contexts/LanguageContext';
+import { SHOW_TICKET_PRICES_ON_SITE } from '../config/ticketDisplay';
+import { formatUiTicketPrice } from '../utils/ticketPriceDisplay';
 import { 
   MapPinIcon, 
   GlobeAltIcon, 
@@ -155,7 +157,9 @@ const DestinationsPage: React.FC = () => {
                   
                   <div className="flex items-center justify-between gap-2">
                     <div className="text-white font-semibold text-xs sm:text-sm" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif', direction: language === 'en' ? 'ltr' : 'rtl' }}>
-                      {destination.price}
+                      {SHOW_TICKET_PRICES_ON_SITE
+                        ? destination.price
+                        : `${formatUiTicketPrice(0, language)} ${t('flights.currency')}`}
                     </div>
                     <button className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-medium py-1 sm:py-1.5 px-2 sm:px-3 rounded-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl text-xs" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif', direction: language === 'en' ? 'ltr' : 'rtl' }}>
                       {language === 'en' ? 'View' : language === 'ar' ? 'عرض' : 'مشاهده'}

@@ -19,6 +19,8 @@ import PassengerSelect from './PassengerSelect';
 import CustomSelect from '../CustomSelect/CustomSelect';
 import JalaliBookingDatePicker from './JalaliBookingDatePicker';
 import { toLocalDateISO } from '../../utils/dateFormatter';
+import { SEAT_BOOKING_ENABLED } from '../../config/ticketDisplay';
+import SeatReservationNotice from '../booking/SeatReservationNotice';
 
 interface EmiratesFlightSearchFormProps {
   onTabChange?: (tab: 'search' | 'manage' | 'whatson' | 'status' | 'services') => void;
@@ -592,15 +594,26 @@ const EmiratesFlightSearchForm: React.FC<EmiratesFlightSearchFormProps> = ({ onT
       {activeTab === 'services' && (
         <div className="p-4 sm:p-6 md:p-8">
           <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-            <button
-              onClick={() => handleTabChange('search')}
-              className="p-5 bg-gradient-to-br from-blue-50 to-white border border-blue-200 rounded-lg hover:shadow-lg transition-all group"
-            >
-              <TicketIcon className="w-10 h-10 text-blue-900 mx-auto mb-3 group-hover:scale-110 transition-transform" />
-              <p className="text-lg font-bold text-gray-900" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif' }}>
-                {t('home.flightSearch.seatSelection')}
-              </p>
-            </button>
+            {SEAT_BOOKING_ENABLED ? (
+              <button
+                type="button"
+                onClick={() => handleTabChange('search')}
+                className="p-5 bg-gradient-to-br from-blue-50 to-white border border-blue-200 rounded-lg hover:shadow-lg transition-all group"
+              >
+                <TicketIcon className="w-10 h-10 text-blue-900 mx-auto mb-3 group-hover:scale-110 transition-transform" />
+                <p className="text-lg font-bold text-gray-900" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif' }}>
+                  {t('home.flightSearch.seatSelection')}
+                </p>
+              </button>
+            ) : (
+              <div className="p-5 bg-gradient-to-br from-blue-50 to-white border border-blue-200 rounded-lg">
+                <TicketIcon className="w-10 h-10 text-blue-900 mx-auto mb-3" />
+                <p className="text-lg font-bold text-gray-900 text-center mb-3" style={{ fontFamily: 'DigiHamishe, DigiHamisheBold, sans-serif' }}>
+                  {t('home.flightSearch.seatSelection')}
+                </p>
+                <SeatReservationNotice variant="card" />
+              </div>
+            )}
             <button
               onClick={() => openChat('luggage_tracking')}
               className="p-5 bg-gradient-to-br from-blue-50 to-white border border-blue-200 rounded-lg hover:shadow-lg transition-all group"
