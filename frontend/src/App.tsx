@@ -8,6 +8,7 @@ import ScrollToTopButton from './components/ScrollToTop/ScrollToTopButton';
 import ScrollToTopOnNavigate from './components/ScrollToTop/ScrollToTopOnNavigate';
 import DisabledRoute from './components/DisabledRoute';
 import { ChatProvider } from './contexts/ChatContext';
+import BetaNoticeModal from "./components/BetaNoticeModal/BetaNoticeModal";
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
@@ -54,6 +55,7 @@ function App() {
         <ChatProvider>
           <Router>
             <div className="App">
+              <BetaNoticeModal />
               <ScrollToTopOnNavigate />
               <Suspense fallback={<PageLoader />}>
                 <Routes>
