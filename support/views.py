@@ -358,65 +358,64 @@ def submit_complaint_form(request):
 
     recipient_list = notification_emails_from_settings(
         'COMPLAINT_NOTIFICATION_EMAILS',
-        ['info@nasimair.com', 'publicrelation@nasimair.com'],
-    )
+        ['info@nasimair.com', 'publicrelation@nasimair.com'])
     if recipient_list:
         try:
-            from_email = settings.EMAIL_HOST_USER or settings.DEFAULT_FROM_EMAIL
-            email_body = f"""
-            {L['title']}
+         from_email = settings.EMAIL_HOST_USER or settings.DEFAULT_FROM_EMAIL
+         email_body = f"""
+         {L['title']}
 
-            {L['type']} {complaint.complaint_type}
-            {L['subject']} {complaint.complaint_subject}
+         {L['type']} {complaint.complaint_type}
+         {L['subject']} {complaint.complaint_subject}
 
-            {L['personal']}
-            {L['first_name']} {complaint.first_name}
-            {L['last_name']} {complaint.last_name}
-            {L['national_id']} {complaint.national_id or '—'}
-            {L['mobile']} {complaint.mobile}
-            {L['email']} {complaint.email}
+         {L['personal']}
+         {L['first_name']} {complaint.first_name}
+         {L['last_name']} {complaint.last_name}
+         {L['national_id']} {complaint.national_id or '—'}
+         {L['mobile']} {complaint.mobile}
+         {L['email']} {complaint.email}
 
-            {L['flight_info']}
-            {L['origin']} {complaint.origin or '—'}
-            {L['destination']} {complaint.destination or '—'}
-            {L['flight_date']} {complaint.flight_date or '—'}
-            {L['ticket_number']} {complaint.ticket_number or '—'}
-            {L['flight_number']} {complaint.flight_number or '—'}
+         {L['flight_info']}
+         {L['origin']} {complaint.origin or '—'}
+         {L['destination']} {complaint.destination or '—'}
+         {L['flight_date']} {complaint.flight_date or '—'}
+         {L['ticket_number']} {complaint.ticket_number or '—'}
+         {L['flight_number']} {complaint.flight_number or '—'}
 
-            {L['description']}
-            {complaint.description or '—'}
+         {L['description']}
+         {complaint.description or '—'}
 
-            ---
-            {L['submitted_at']} {complaint.created_at}
-            """
+         ---
+         {L['submitted_at']} {complaint.created_at}
+         """
             
-            logger.warning(
-                "COMPLAINT EMAIL: before enqueue | recipients=%s",
-                list(recipient_list),
-            )
+         logger.warning(
+          "COMPLAINT EMAIL: before enqueue | recipients=%s",
+           list(recipient_list),
+         )
             
-            task_result = enqueue(
-                send_email_task,
-                f"{L['subject_prefix']} {complaint.complaint_type[:50]}",
-                email_body,
-                list(recipient_list),
-                from_email,
-                False,
-                queue='notify',
-            )
+         task_result = enqueue(
+            send_email_task,
+            f"{L['subject_prefix']} {complaint.complaint_type[:50]}",
+            email_body,
+            list(recipient_list),
+            from_email,
+            False,
+            queue='notify',
+          )
             
-            logger.info(
-                "COMPLAINT EMAIL DISPATCH: complaint=%s task_id=%s state=%s recipients=%s",
-                complaint.uuid,
-                getattr(task_result, 'id', None),
-                getattr(task_result, 'state', None),
-                recipient_list,
-            )
+         logger.info(
+           "COMPLAINT EMAIL DISPATCH: complaint=%s task_id=%s state=%s recipients=%s",
+            complaint.uuid,
+            getattr(task_result, 'id', None),
+            getattr(task_result, 'state', None),
+            recipient_list,
+          )
         except Exception:
-            logger.exception(
-                "COMPLAINT EMAIL DISPATCH FAILED: complaint=%s",
-                complaint.uuid,
-            )
+           logger.exception(
+             "COMPLAINT EMAIL DISPATCH FAILED: complaint=%s",
+              complaint.uuid,
+        )
     
     return Response({
         'success': True,
