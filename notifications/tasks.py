@@ -21,23 +21,45 @@ logger = logging.getLogger(__name__)
     acks_late=True,
     reject_on_worker_lost=True,
 )
+
 def send_email_task(
     self,
     subject: str,
     message: str,
     recipient_list: list,
     from_email: str | None = None,
-    fail_silently: bool = True,
+    fail_silently: bool = False,
 ):
     try:
-        send_mail(
+        sent_count = send_mail(
             subject=subject,
             message=message,
-            from_email=from_email or getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@nasimair.com'),
+            from_email=(
+                from_email
+                or settings.DEFAULT_FROM_EMAIL
+            ),
             recipient_list=list(recipient_list),
             fail_silently=fail_silently,
         )
-        return {'sent': True, 'to': recipient_list}
+
+        if sent_count == 0:
+            raise RuntimeError(
+                "Django send_mail returned 0; email was not sent."
+            )
+
+        logger.info(
+            "EMAIL SENT: subject=%s recipients=%s count=%s",
+            subject,
+            recipient_list,
+            sent_count,
+        )
+
+        return {
+            'sent': True,
+            'count': sent_count,
+            'to': recipient_list,
+        }
+
     except Exception as exc:
-        logger.exception('send_email_task failed: %s', exc)
+        logger.exception("send_email_task failed")
         raise self.retry(exc=exc)
