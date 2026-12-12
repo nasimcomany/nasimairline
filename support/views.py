@@ -307,6 +307,9 @@ class TicketAttachmentViewSet(viewsets.ModelViewSet):
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
 def submit_complaint_form(request):
+    print("========== COMPLAINT VIEW REACHED ==========", flush=True)
+    logger.warning("COMPLAINT FORM REACHED", extra={})
+    
     """
     Submit complaint/suggestion form.
     Save complaint and enqueue notification email through Celery.
