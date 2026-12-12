@@ -47,6 +47,12 @@ def enqueue(
         if queue:
             options['queue'] = queue
 
+        logger.warning(
+            "CELERY ENQUEUE: task=%s queue=%s",
+            getattr(task, "name", task),
+            queue,
+        )
+
         return task.apply_async(
             args=args,
             kwargs=kwargs,

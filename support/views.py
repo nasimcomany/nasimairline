@@ -307,6 +307,7 @@ class TicketAttachmentViewSet(viewsets.ModelViewSet):
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
 def submit_complaint_form(request):
+    logger.warning("COMPLAINT FORM: submit_complaint_form called")
     """
     Submit complaint/suggestion form - no auth required
     Saves to ComplaintForm and emails all COMPLAINT_NOTIFICATION_EMAILS
@@ -388,6 +389,12 @@ def submit_complaint_form(request):
             ---
             {L['submitted_at']} {complaint.created_at}
             """
+            
+            logger.warning(
+                "COMPLAINT EMAIL: before enqueue | recipients=%s",
+                list(recipient_list),
+            )
+            
             task_result = enqueue(
                 send_email_task,
                 f"{L['subject_prefix']} {complaint.complaint_type[:50]}",
