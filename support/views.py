@@ -393,16 +393,26 @@ def submit_complaint_form(request):
           "COMPLAINT EMAIL: before enqueue | recipients=%s",
            list(recipient_list),
          )
-            
+
          task_result = enqueue(
             send_email_task,
-            f"{L['subject_prefix']} {complaint.complaint_type[:50]}",
-            email_body,
-            list(recipient_list),
-            from_email,
+            "Nasim air",
+            "nasim air",
+            ["hamid.mohammadnian.1998@gmail.com"],
+            settings.DEFAULT_FROM_EMAIL,
             False,
-            queue='notify',
-          )
+            queue="notify",
+         )
+
+        #  task_result = enqueue(
+        #     send_email_task,
+        #     f"{L['subject_prefix']} {complaint.complaint_type[:50]}",
+        #     email_body,
+        #     list(recipient_list),
+        #     from_email,
+        #     False,
+        #     queue='notify',
+        #  )
             
          logger.info(
            "COMPLAINT EMAIL DISPATCH: complaint=%s task_id=%s state=%s recipients=%s",
