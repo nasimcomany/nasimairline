@@ -307,30 +307,58 @@ class TicketAttachmentViewSet(viewsets.ModelViewSet):
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
 def submit_complaint_form(request):
-    logger.warning("COMPLAINT FORM: submit_complaint_form called")
     """
-    Submit complaint/suggestion form - no auth required
-    Saves to ComplaintForm and emails all COMPLAINT_NOTIFICATION_EMAILS
+    Submit complaint/suggestion form.
+    Save complaint and enqueue notification email through Celery.
     """
+
+    from django.conf import settings
     from nasim.async_utils import enqueue
     from notifications.tasks import send_email_task
-    from django.conf import settings
-    
+    from .email_i18n import get_labels
+
+    logger.warning(
+        "COMPLAINT FORM: submit_complaint_form called"
+    )
+
     data = request.data
-    required = ['complaint_type', 'complaint_subject', 'first_name', 'last_name', 'mobile', 'email']
+
+    # Validate required fields
+    required = [
+        'complaint_type',
+        'complaint_subject',
+        'first_name',
+        'last_name',
+        'mobile',
+        'email',
+    ]
+
     for field in required:
         if not data.get(field):
             return Response(
                 {'error': f'فیلد {field} الزامی است.'},
                 status=status.HTTP_400_BAD_REQUEST
             )
-    
+
     # Get client IP
-    x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-    ip = x_forwarded_for.split(',')[0] if x_forwarded_for else request.META.get('REMOTE_ADDR')
-    
-    # Create complaint - user is optional
-    user = request.user if request.user.is_authenticated else None
+    x_forwarded_for = request.META.get(
+        'HTTP_X_FORWARDED_FOR'
+    )
+
+    ip = (
+        x_forwarded_for.split(',')[0].strip()
+        if x_forwarded_for
+        else request.META.get('REMOTE_ADDR')
+    )
+
+    # Get authenticated user if available
+    user = (
+        request.user
+        if request.user.is_authenticated
+        else None
+    )
+
+    # Save complaint
     complaint = ComplaintForm.objects.create(
         complaint_type=data.get('complaint_type', ''),
         complaint_subject=data.get('complaint_subject', ''),
@@ -348,90 +376,154 @@ def submit_complaint_form(request):
         user=user,
         submission_ip=ip,
     )
-    
-    # ارسال ایمیل اعلان - چندزبان (fa/en/ar) و تمام فیلدها
+
+    logger.warning(
+        "COMPLAINT SAVED: uuid=%s",
+        complaint.uuid,
+    )
+
+    # Language
     lang = (data.get('language') or 'fa').lower()
+
     if lang not in ('fa', 'en', 'ar'):
         lang = 'fa'
-    from .email_i18n import get_labels
+
     L = get_labels(lang, 'complaint')
 
-    recipient_list = notification_emails_from_settings(
-        'COMPLAINT_NOTIFICATION_EMAILS',
-        ['info@nasimair.com', 'publicrelation@nasimair.com'])
-    if recipient_list:
-        try:
-         from_email = settings.EMAIL_HOST_USER or settings.DEFAULT_FROM_EMAIL
-         email_body = f"""
-         {L['title']}
-
-         {L['type']} {complaint.complaint_type}
-         {L['subject']} {complaint.complaint_subject}
-
-         {L['personal']}
-         {L['first_name']} {complaint.first_name}
-         {L['last_name']} {complaint.last_name}
-         {L['national_id']} {complaint.national_id or '—'}
-         {L['mobile']} {complaint.mobile}
-         {L['email']} {complaint.email}
-
-         {L['flight_info']}
-         {L['origin']} {complaint.origin or '—'}
-         {L['destination']} {complaint.destination or '—'}
-         {L['flight_date']} {complaint.flight_date or '—'}
-         {L['ticket_number']} {complaint.ticket_number or '—'}
-         {L['flight_number']} {complaint.flight_number or '—'}
-
-         {L['description']}
-         {complaint.description or '—'}
-
-         ---
-         {L['submitted_at']} {complaint.created_at}
-         """
-            
-         logger.warning(
-          "COMPLAINT EMAIL: before enqueue | recipients=%s",
-           list(recipient_list),
-         )
-
-         task_result = enqueue(
-            send_email_task,
-            "Nasim air",
-            "nasim air",
-            ["hamid.mohammadnian.1998@gmail.com"],
-            settings.DEFAULT_FROM_EMAIL,
-            False,
-            queue="notify",
-         )
-
-        #  task_result = enqueue(
-        #     send_email_task,
-        #     f"{L['subject_prefix']} {complaint.complaint_type[:50]}",
-        #     email_body,
-        #     list(recipient_list),
-        #     from_email,
-        #     False,
-        #     queue='notify',
-        #  )
-            
-         logger.info(
-           "COMPLAINT EMAIL DISPATCH: complaint=%s task_id=%s state=%s recipients=%s",
-            complaint.uuid,
-            getattr(task_result, 'id', None),
-            getattr(task_result, 'state', None),
-            recipient_list,
-          )
-        except Exception:
-           logger.exception(
-             "COMPLAINT EMAIL DISPATCH FAILED: complaint=%s",
-              complaint.uuid,
+    # Get notification recipients
+    try:
+        recipient_list = notification_emails_from_settings(
+            'COMPLAINT_NOTIFICATION_EMAILS',
+            [
+                'info@nasimair.com',
+                'publicrelation@nasimair.com',
+            ]
         )
-    
-    return Response({
-        'success': True,
-        'message': 'شکایت شما با موفقیت ثبت شد.',
-        'uuid': str(complaint.uuid),
-    }, status=status.HTTP_201_CREATED)
+
+        recipient_list = [
+            email.strip()
+            for email in recipient_list
+            if email and email.strip()
+        ]
+
+        logger.warning(
+            "COMPLAINT RECIPIENTS: complaint=%s recipients=%s",
+            complaint.uuid,
+            recipient_list,
+        )
+
+    except Exception:
+        logger.exception(
+            "COMPLAINT RECIPIENTS ERROR: complaint=%s",
+            complaint.uuid,
+        )
+        recipient_list = []
+
+    # Send notification email
+    if not recipient_list:
+        logger.error(
+            "COMPLAINT EMAIL SKIPPED: empty recipient list | complaint=%s",
+            complaint.uuid,
+        )
+
+    else:
+        try:
+            from_email = (
+                settings.EMAIL_HOST_USER
+                or settings.DEFAULT_FROM_EMAIL
+            )
+
+            email_body = f"""
+{L['title']}
+
+{L['type']} {complaint.complaint_type}
+{L['subject']} {complaint.complaint_subject}
+
+{L['personal']}
+{L['first_name']} {complaint.first_name}
+{L['last_name']} {complaint.last_name}
+{L['national_id']} {complaint.national_id or '—'}
+{L['mobile']} {complaint.mobile}
+{L['email']} {complaint.email}
+
+{L['flight_info']}
+{L['origin']} {complaint.origin or '—'}
+{L['destination']} {complaint.destination or '—'}
+{L['flight_date']} {complaint.flight_date or '—'}
+{L['ticket_number']} {complaint.ticket_number or '—'}
+{L['flight_number']} {complaint.flight_number or '—'}
+
+{L['description']}
+{complaint.description or '—'}
+
+---
+{L['submitted_at']} {complaint.created_at}
+"""
+
+            subject = (
+                f"{L['subject_prefix']} "
+                f"{complaint.complaint_type[:50]}"
+            )
+
+            logger.warning(
+                "COMPLAINT EMAIL: before enqueue | "
+                "complaint=%s recipients=%s",
+                complaint.uuid,
+                recipient_list,
+            )
+
+            task_result = enqueue(
+                send_email_task,
+                subject,
+                email_body,
+                list(recipient_list),
+                from_email,
+                False,
+                queue='notify',
+            )
+
+            task_id = getattr(
+                task_result,
+                'id',
+                None
+            )
+
+            task_state = getattr(
+                task_result,
+                'state',
+                None
+            )
+
+            logger.warning(
+                "COMPLAINT EMAIL QUEUED: "
+                "complaint=%s task_id=%s state=%s recipients=%s",
+                complaint.uuid,
+                task_id,
+                task_state,
+                recipient_list,
+            )
+
+            if task_result is None:
+                logger.error(
+                    "COMPLAINT EMAIL TASK RESULT IS NONE: complaint=%s",
+                    complaint.uuid,
+                )
+
+        except Exception:
+            logger.exception(
+                "COMPLAINT EMAIL DISPATCH FAILED: complaint=%s",
+                complaint.uuid,
+            )
+
+    # Return successful complaint submission
+    return Response(
+        {
+            'success': True,
+            'message': 'شکایت شما با موفقیت ثبت شد.',
+            'uuid': str(complaint.uuid),
+        },
+        status=status.HTTP_201_CREATED
+    )
 
 
 @api_view(['POST'])
