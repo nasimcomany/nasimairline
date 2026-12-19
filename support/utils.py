@@ -293,10 +293,21 @@ def send_chat_notification_email(chat_message):
 
     from nasim.email_recipients import merge_notification_emails
 
+    blocked_chat_emails = {
+        'safety@nasimair.com',
+        'grifindorekamyar@gmail.com',
+    }
+
     recipients = merge_notification_emails(
         getattr(settings, 'CHAT_NOTIFICATION_EMAILS', []),
-        exclude=['safety@nasimair.com'],
+        exclude=blocked_chat_emails,
     )
+    
+    # فیلتر نهایی و قطعی گیرندگان اعلان چت
+    recipients = [
+        email for email in recipients
+        if email.strip().lower() not in blocked_chat_emails
+    ]
     
     logger.warning(
      "CHAT RECIPIENTS BEFORE SEND: %s",
