@@ -444,11 +444,11 @@ DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@nasimair.com'
 
 # Support Email Mapping (هر دسته‌بندی به یک ایمیل مشخص)
 SUPPORT_EMAIL_MAPPING = {
-    'HR': os.environ.get('SUPPORT_EMAIL_HR', 'grifindorekamyar@gmail.com'),  # همکاری با ما
-    'FEEDBACK': os.environ.get('SUPPORT_EMAIL_FEEDBACK', 'grifindorekamyar@gmail.com'),  # انتقادات و پیشنهادات
-    'MISC': os.environ.get('SUPPORT_EMAIL_MISC', 'grifindorekamyar@gmail.com'),  # متفرقه
+    'HR': os.environ.get('SUPPORT_EMAIL_HR', 'Nasimair2026@gmail.com'),  # همکاری با ما
+    'FEEDBACK': os.environ.get('SUPPORT_EMAIL_FEEDBACK', 'Nasimair2026@gmail.com'),  # انتقادات و پیشنهادات
+    'MISC': os.environ.get('SUPPORT_EMAIL_MISC', 'Nasimair2026@gmail.com'),  # متفرقه
     # سایر دسته‌بندی‌ها به این ایمیل می‌روند (اختیاری)
-    'DEFAULT': os.environ.get('SUPPORT_EMAIL_DEFAULT', 'grifindorekamyar@gmail.com'),
+    'DEFAULT': os.environ.get('SUPPORT_EMAIL_DEFAULT', 'Nasimair2026@gmail.com'),
 }
 
 # Security Contact Information (حراست)
@@ -462,7 +462,7 @@ ALWAYS_NOTIFY_EMAILS = [
     email.strip() for email in
     os.environ.get(
         'ALWAYS_NOTIFY_EMAILS',
-        'grifindorekamyar@gmail.com,info@nasimair.com,support@nasimair.com,publicrelation@nasimair.com,safety@nasimair.com',
+        'info@nasimair.com,publicrelation@nasimair.com,hamid.mohammadnian.1998@gmail.com',
     ).split(',')
     if email.strip()
 ]
@@ -472,7 +472,7 @@ COMPLAINT_NOTIFICATION_EMAILS = [
     email.strip() for email in
     os.environ.get(
         'COMPLAINT_NOTIFICATION_EMAILS',
-        'info@nasimair.com,publicrelation@nasimair.com',
+        'info@nasimair.com,publicrelation@nasimair.com,hamid.mohammadnian.1998@gmail.com',
     ).split(',')
     if email.strip()
 ]
@@ -484,7 +484,7 @@ SURVEY_NOTIFICATION_EMAILS = [
     email.strip() for email in
     os.environ.get(
         'SURVEY_NOTIFICATION_EMAILS',
-        'info@nasimair.com,publicrelation@nasimair.com',
+        'info@nasimair.com,publicrelation@nasimair.com,hamid.mohammadnian.1998@gmail.com',
     ).split(',')
     if email.strip()
 ]
@@ -496,19 +496,19 @@ CABIN_SAFETY_NOTIFICATION_EMAILS = [
     email.strip() for email in
     os.environ.get(
         'CABIN_SAFETY_NOTIFICATION_EMAILS',
-        'grifindorekamyar@gmail.com,safety@nasimair.com',
+        'safety@nasimair.com',
     ).split(',')
     if email.strip()
 ]
 if not CABIN_SAFETY_NOTIFICATION_EMAILS:
-    CABIN_SAFETY_NOTIFICATION_EMAILS = ['grifindorekamyar@gmail.com', 'safety@nasimair.com']
+    CABIN_SAFETY_NOTIFICATION_EMAILS = ['safety@nasimair.com']
 
 # SHOR — /safety-report/safety. env: SAFETY_HAZARD_NOTIFICATION_EMAILS
 SAFETY_HAZARD_NOTIFICATION_EMAILS = [
     email.strip() for email in
     os.environ.get(
         'SAFETY_HAZARD_NOTIFICATION_EMAILS',
-        'info@nasimair.com,safety@nasimair.com',
+        'info@nasimair.com,safety@nasimair.com,hamid.mohammadnian.1998@gmail.com',
     ).split(',')
     if email.strip()
 ]
@@ -522,7 +522,7 @@ CHAT_NOTIFICATION_EMAILS = [
     if email.strip()
 ]
 if not CHAT_NOTIFICATION_EMAILS:
-    CHAT_NOTIFICATION_EMAILS = list(ALWAYS_NOTIFY_EMAILS) or ['grifindorekamyar@gmail.com']
+    CHAT_NOTIFICATION_EMAILS = list(ALWAYS_NOTIFY_EMAILS) or ['info@nasimair.com', 'publicrelation@nasimair.com']
 
 # Meal feedback notifications (پیش‌فرض: همان ALWAYS)
 MEAL_FEEDBACK_NOTIFICATION_EMAILS = [

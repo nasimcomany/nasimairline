@@ -715,7 +715,6 @@ def submit_cabin_safety_form(request):
         return ', '.join(lst) if lst else '—'
 
     base_list = getattr(settings, 'CABIN_SAFETY_NOTIFICATION_EMAILS', None) or [
-        'grifindorekamyar@gmail.com',
         'safety@nasimair.com',
     ]
     recipient_list = merge_notification_emails(

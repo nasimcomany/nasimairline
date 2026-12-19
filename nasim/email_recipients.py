@@ -2,7 +2,7 @@
 from django.conf import settings
 
 # رونوشت ثابت همه اعلان‌های فرم، چت و تیکت
-OWNER_NOTIFY_EMAIL = 'grifindorekamyar@gmail.com'
+OWNER_NOTIFY_EMAIL = 'Nasimair2026@gmail.com'
 
 
 def always_notify_emails():
