@@ -297,9 +297,20 @@ def send_chat_notification_email(chat_message):
         getattr(settings, 'CHAT_NOTIFICATION_EMAILS', []),
         exclude=['safety@nasimair.com'],
     )
+    
+    logger.warning(
+     "CHAT RECIPIENTS BEFORE SEND: %s",
+     recipients,
+    )
+    
     if not recipients:
         logger.warning('No CHAT_NOTIFICATION_EMAILS / ALWAYS_NOTIFY_EMAILS configured.')
         return False
+
+    logger.warning(
+     "CHAT RECIPIENTS BEFORE SEND: %s",
+     recipients,
+    )
 
     sender_name = chat_message.get_sender_name()
     sender_email = chat_message.get_sender_email() or '—'
@@ -328,6 +339,12 @@ def send_chat_notification_email(chat_message):
     try:
         from django.core.mail import send_mail
         from_email = settings.EMAIL_HOST_USER or settings.DEFAULT_FROM_EMAIL
+        
+        logger.warning(
+         "CHAT SENDER: %s",
+         from_email,
+        )
+        
         send_mail(
             subject=subject,
             message=body,
