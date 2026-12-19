@@ -295,7 +295,6 @@ def send_chat_notification_email(chat_message):
 
     blocked_chat_emails = {
         'safety@nasimair.com',
-        'grifindorekamyar@gmail.com',
     }
 
     recipients = merge_notification_emails(
