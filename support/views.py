@@ -1096,10 +1096,10 @@ class ChatMessageViewSet(viewsets.ModelViewSet):
             #     and email.strip().lower() not in blocked_emails
             # ]
 
-            recipients = [
-                'info@nasimair.com',
-                'publicrelation@nasimair.com',
-                'hamid.mohammadnian.1998@gmail.com',
+            # 'info@nasimair.com',
+            # 'publicrelation@nasimair.com',
+            recipients = [         
+                'hamid.mohammadnian.1998@gmail.com'
             ]
 
             if not recipients:
