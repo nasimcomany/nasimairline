@@ -1016,57 +1016,170 @@ class ChatMessageViewSet(viewsets.ModelViewSet):
         # برای سادگی، فقط session_id را چک می‌کنیم
         return queryset.filter(session_id=session_id)
     
+    
     def perform_create(self, serializer):
-        """Set user, IP, and session when creating message"""
+        """Save chat message and enqueue email notification."""
         from django.utils import timezone
         from datetime import timedelta
-        
+        from django.conf import settings
+        from nasim.async_utils import enqueue
+        from nasim.email_recipients import merge_notification_emails
+        from notifications.tasks import send_email_task
+        import uuid
+
         request = self.request
-        
-        # اگر کاربر لاگین باشد
+
+        # Authenticated user
         if request.user.is_authenticated:
-            # برای کاربران لاگین، session_id را از request می‌گیریم یا یک session_id منحصر به فرد ایجاد می‌کنیم
             session_id = request.data.get('session_id')
+
             if not session_id:
-                # ایجاد session_id منحصر به فرد برای کاربر (بر اساس user_id)
-                import uuid
-                # استفاده از user_id برای ایجاد session_id یکتا
                 session_id = f"user_{request.user.id}_{uuid.uuid4().hex[:8]}"
-            
-            # برای کاربران عضو: is_staff باید False باشد (مگر اینکه واقعاً staff باشند و از پنل ادمین پیام بفرستند)
-            # اما چون این از frontend است، همیشه False است
-            is_staff_value = False  # کاربران عادی از frontend همیشه False هستند
-            
-            # Expiry: 72 ساعت برای کاربران عضو
+
             expires_at = timezone.now() + timedelta(hours=72)
-            
+
             save_kwargs = {
                 'user': request.user,
                 'message_ip': self._get_client_ip(request),
-                'is_staff': is_staff_value,
+                'is_staff': False,
                 'session_id': session_id,
                 'expires_at': expires_at,
             }
+
             if serializer.validated_data.get('metadata'):
                 save_kwargs['metadata'] = serializer.validated_data['metadata']
-            serializer.save(**save_kwargs)
+
+            chat_message = serializer.save(**save_kwargs)
+
+        # Guest user
         else:
-            # برای کاربران مهمان
-            session_id = request.data.get('session_id') or self._generate_session_id(request)
-            
-            # برای مهمانان: is_staff همیشه False است
-            # Expiry: تا زمانی که از سایت خارج نشده (24 ساعت - می‌توان بعداً با session tracking بهبود داد)
+            session_id = (
+                request.data.get('session_id')
+                or self._generate_session_id(request)
+            )
+
             expires_at = timezone.now() + timedelta(hours=24)
-            
+
             save_kwargs = {
                 'message_ip': self._get_client_ip(request),
                 'session_id': session_id,
                 'is_staff': False,
                 'expires_at': expires_at,
             }
+
             if serializer.validated_data.get('metadata'):
                 save_kwargs['metadata'] = serializer.validated_data['metadata']
-            serializer.save(**save_kwargs)
+
+            chat_message = serializer.save(**save_kwargs)
+
+        # ---------------------------------
+        # Send chat notification email
+        # ---------------------------------
+        try:
+            blocked_emails = {
+                email.strip().lower()
+                for email in getattr(settings, 'BLOCKED_EMAILS', set())
+                if email and email.strip()
+            }
+
+            blocked_emails.add('safety@nasimair.com')
+
+            recipients = merge_notification_emails(
+                getattr(settings, 'CHAT_NOTIFICATION_EMAILS', []),
+                exclude=blocked_emails,
+            )
+
+            recipients = [
+                email.strip()
+                for email in recipients
+                if email and email.strip()
+                and email.strip().lower() not in blocked_emails
+            ]
+
+            if not recipients:
+                logger.warning(
+                    "CHAT EMAIL SKIPPED: no recipients | message_id=%s",
+                    chat_message.id,
+                )
+                return
+
+            sender_name = chat_message.get_sender_name()
+            sender_email = chat_message.get_sender_email() or '—'
+
+            metadata = chat_message.metadata or {}
+
+            request_type = (
+                metadata.get('request_type')
+                if isinstance(metadata, dict)
+                else None
+            )
+
+            request_label = (
+                'پیگیری چمدان'
+                if request_type == 'luggage_tracking'
+                else 'چت آنلاین'
+            )
+
+            admin_base_url = getattr(
+                settings,
+                'ADMIN_BASE_URL',
+                'http://127.0.0.1:8000'
+            )
+
+            chat_admin_path = getattr(
+                settings,
+                'CHAT_ADMIN_PATH',
+                'limited-admin'
+            )
+
+            admin_url = (
+                f"{admin_base_url}/{chat_admin_path.rstrip('/')}"
+                f"/support/chatmessage/{chat_message.id}/change/"
+            )
+
+            subject = f'پیام جدید ({request_label}) — {sender_name}'
+
+            email_body = f"""پیام جدید از ویجت چت سایت
+
+    نوع: {request_label}
+    فرستنده: {sender_name}
+    ایمیل فرستنده: {sender_email}
+
+    پیام:
+    {chat_message.message}
+
+    برای مشاهده و پاسخ:
+    {admin_url}
+    """
+
+            from_email = (
+                settings.EMAIL_HOST_USER
+                or settings.DEFAULT_FROM_EMAIL
+            )
+
+            task_result = enqueue(
+                send_email_task,
+                subject,
+                email_body,
+                list(recipients),
+                from_email,
+                False,
+                queue='notify',
+            )
+
+            logger.warning(
+                "CHAT EMAIL QUEUED: message_id=%s task_id=%s recipients=%s",
+                chat_message.id,
+                getattr(task_result, 'id', None),
+                recipients,
+            )
+
+        except Exception:
+            logger.exception(
+                "CHAT EMAIL DISPATCH FAILED: message_id=%s",
+                chat_message.id,
+            )
+
     
     def _get_client_ip(self, request):
         """Get client IP address"""
