@@ -291,11 +291,17 @@ def send_chat_notification_email(chat_message):
     if chat_message.is_staff:
         return False
 
+    from django.conf import settings
     from nasim.email_recipients import merge_notification_emails
 
     blocked_chat_emails = {
-        'safety@nasimair.com',
+        email.strip().lower()
+        for email in getattr(settings, 'BLOCKED_EMAILS', set())
+        if email and email.strip()
     }
+
+    # آدرس‌های دیگری که مخصوص اعلان چت باید مسدود باشند
+    blocked_chat_emails.add('safety@nasimair.com')
 
     recipients = merge_notification_emails(
         getattr(settings, 'CHAT_NOTIFICATION_EMAILS', []),
@@ -367,5 +373,3 @@ def send_chat_notification_email(chat_message):
     except Exception as e:
         logger.error('Failed to send chat email notification: %s', e, exc_info=True)
         return False
-
-
