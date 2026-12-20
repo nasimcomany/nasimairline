@@ -9,7 +9,10 @@ from django_filters.rest_framework import DjangoFilterBackend
 from django.utils import timezone
 from django.conf import settings
 from django.db import models
-from nasim.email_recipients import form_recipients, merge_notification_emails, notification_emails_from_settings
+# from nasim.email_recipients import form_recipients, merge_notification_emails, notification_emails_from_settings
+from nasim.email_recipients import (    
+    merge_notification_emails, notification_emails_from_settings,
+)
 from .models import Ticket, TicketMessage, TicketAttachment, TicketCategory, ChatMessage, ComplaintForm, SurveyForm, CabinSafetyReportForm, SafetyHazardReportForm
 from .permissions import IsTicketOwnerOrStaff
 from .serializers import (
@@ -930,152 +933,520 @@ def weather_proxy(request):
     return Response({'data': results})
 
 
+# class ChatMessageViewSet(viewsets.ModelViewSet):
+#     """
+#     ViewSet for ChatMessage - Online chat support
+#     """
+#     queryset = ChatMessage.objects.all()
+#     permission_classes = [permissions.AllowAny]  # Allow both authenticated and guest users
+#     filter_backends = [DjangoFilterBackend, OrderingFilter]
+#     filterset_fields = ['is_staff', 'is_read', 'session_id']
+#     ordering_fields = ['created_at']
+#     ordering = ['created_at']
+    
+#     def get_serializer_class(self):
+#         """Use different serializer for create"""
+#         if self.action == 'create':
+#             return ChatMessageCreateSerializer
+#         return ChatMessageSerializer
+    
+#     def get_queryset(self):
+#         """Filter messages based on user or session - SECURE VERSION"""
+#         from django.utils import timezone
+        
+#         queryset = super().get_queryset()
+        
+#         # فیلتر کردن پیام‌های منقضی شده
+#         queryset = queryset.filter(
+#             models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=timezone.now())
+#         )
+        
+#         # اگر کاربر لاگین باشد
+#         if self.request.user.is_authenticated:
+#             # دریافت session_id از query params
+#             session_id = self.request.query_params.get('session_id')
+            
+#             if session_id:
+#                 # اطمینان از اینکه session_id متعلق به این کاربر است
+#                 # session_id باید با user_id شروع شود: "user_{user_id}_..."
+#                 if not session_id.startswith(f"user_{self.request.user.id}_"):
+#                     # session_id متعلق به این کاربر نیست - دسترسی رد می‌شود
+#                     return queryset.none()
+                
+#                 # فقط پیام‌های این کاربر با این session_id + پیام‌های پرسنل با همین session_id
+#                 return queryset.filter(
+#                     models.Q(session_id=session_id) & (
+#                         models.Q(user=self.request.user) | models.Q(is_staff=True)
+#                     )
+#                 )
+#             else:
+#                 # اگر session_id نباشد، فقط پیام‌های این کاربر را نشان می‌دهیم
+#                 # و پیام‌های پرسنل که session_id آنها با session_id پیام‌های کاربر مطابقت دارد
+#                 user_messages = queryset.filter(
+#                     user=self.request.user
+#                 ).exclude(session_id__isnull=True).exclude(session_id='')
+                
+#                 # فقط session_id هایی که متعلق به این کاربر هستند
+#                 valid_session_ids = []
+#                 for msg in user_messages:
+#                     if msg.session_id and msg.session_id.startswith(f"user_{self.request.user.id}_"):
+#                         valid_session_ids.append(msg.session_id)
+                
+#                 if valid_session_ids:
+#                     # پیام‌های کاربر + پیام‌های پرسنل با session_id مشابه
+#                     return queryset.filter(
+#                         models.Q(user=self.request.user) | 
+#                         (models.Q(is_staff=True) & models.Q(session_id__in=valid_session_ids))
+#                     )
+#                 else:
+#                     # اگر session_id وجود نداشته باشد، فقط پیام‌های کاربر را نشان می‌دهیم
+#                     return queryset.filter(user=self.request.user)
+        
+#         # اگر کاربر مهمان باشد
+#         session_id = self.request.query_params.get('session_id')
+#         if not session_id:
+#             # مهمانان باید session_id داشته باشند
+#             return queryset.none()
+        
+#         # اطمینان از اینکه session_id متعلق به مهمان است (با "guest_" شروع می‌شود)
+#         if not session_id.startswith('guest_'):
+#             # session_id معتبر نیست
+#             return queryset.none()
+        
+#         # فقط پیام‌های با این session_id (چه از مهمان چه از پرسنل)
+#         # اما باید مطمئن شویم که مهمان نمی‌تواند session_id دیگران را ببیند
+#         # این کار با بررسی IP یا سایر روش‌ها انجام می‌شود
+#         # برای سادگی، فقط session_id را چک می‌کنیم
+#         return queryset.filter(session_id=session_id)
+    
+    
+#     def perform_create(self, serializer):
+#         """Save chat message and enqueue email notification."""
+#         from django.utils import timezone
+#         from datetime import timedelta
+#         from django.conf import settings
+#         from nasim.async_utils import enqueue
+#         from nasim.email_recipients import merge_notification_emails
+#         from notifications.tasks import send_email_task
+#         import uuid
+
+#         request = self.request
+
+#         # Authenticated user
+#         if request.user.is_authenticated:
+#             session_id = request.data.get('session_id')
+
+#             if not session_id:
+#                 session_id = f"user_{request.user.id}_{uuid.uuid4().hex[:8]}"
+
+#             expires_at = timezone.now() + timedelta(hours=72)
+
+#             save_kwargs = {
+#                 'user': request.user,
+#                 'message_ip': self._get_client_ip(request),
+#                 'is_staff': False,
+#                 'session_id': session_id,
+#                 'expires_at': expires_at,
+#             }
+
+#             if serializer.validated_data.get('metadata'):
+#                 save_kwargs['metadata'] = serializer.validated_data['metadata']
+
+#             chat_message = serializer.save(**save_kwargs)
+
+#         # Guest user
+#         else:
+#             session_id = (
+#                 request.data.get('session_id')
+#                 or self._generate_session_id(request)
+#             )
+
+#             expires_at = timezone.now() + timedelta(hours=24)
+
+#             save_kwargs = {
+#                 'message_ip': self._get_client_ip(request),
+#                 'session_id': session_id,
+#                 'is_staff': False,
+#                 'expires_at': expires_at,
+#             }
+
+#             if serializer.validated_data.get('metadata'):
+#                 save_kwargs['metadata'] = serializer.validated_data['metadata']
+
+#             chat_message = serializer.save(**save_kwargs)
+
+#         # ---------------------------------
+#         # Send chat notification email
+#         # ---------------------------------
+#         try:
+#             blocked_emails = {
+#                 email.strip().lower()
+#                 for email in getattr(settings, 'BLOCKED_EMAILS', set())
+#                 if email and email.strip()
+#             }
+
+#             blocked_emails.add('safety@nasimair.com')
+
+#             recipients = merge_notification_emails(
+#                 getattr(settings, 'CHAT_NOTIFICATION_EMAILS', []),
+#                 exclude=blocked_emails,
+#             )
+
+#             recipients = [
+#                 email.strip()
+#                 for email in recipients
+#                 if email and email.strip()
+#                 and email.strip().lower() not in blocked_emails
+#             ]
+
+#             if not recipients:
+#                 logger.warning(
+#                     "CHAT EMAIL SKIPPED: no recipients | message_id=%s",
+#                     chat_message.id,
+#                 )
+#                 return
+
+#             sender_name = chat_message.get_sender_name()
+#             sender_email = chat_message.get_sender_email() or '—'
+
+#             metadata = chat_message.metadata or {}
+
+#             request_type = (
+#                 metadata.get('request_type')
+#                 if isinstance(metadata, dict)
+#                 else None
+#             )
+
+#             request_label = (
+#                 'پیگیری چمدان'
+#                 if request_type == 'luggage_tracking'
+#                 else 'چت آنلاین'
+#             )
+
+#             admin_base_url = getattr(
+#                 settings,
+#                 'ADMIN_BASE_URL',
+#                 'http://127.0.0.1:8000'
+#             )
+
+#             chat_admin_path = getattr(
+#                 settings,
+#                 'CHAT_ADMIN_PATH',
+#                 'limited-admin'
+#             )
+
+#             admin_url = (
+#                 f"{admin_base_url}/{chat_admin_path.rstrip('/')}"
+#                 f"/support/chatmessage/{chat_message.id}/change/"
+#             )
+
+#             subject = f'پیام جدید ({request_label}) — {sender_name}'
+
+#             email_body = f"""پیام جدید از ویجت چت سایت
+
+#             نوع: {request_label}
+#             فرستنده: {sender_name}
+#             ایمیل فرستنده: {sender_email}
+
+#             پیام:
+#             {chat_message.message}
+
+#             برای مشاهده و پاسخ:
+#             {admin_url}
+#             """
+
+#             from_email = (
+#                 settings.EMAIL_HOST_USER
+#                 or settings.DEFAULT_FROM_EMAIL
+#             )
+            
+#             enqueue(
+#                 send_email_task,
+#                 subject,
+#                 email_body,
+#                 list(recipients),
+#                 from_email,
+#                 True,
+#             )
+
+#         except Exception:
+#             logger.exception(
+#                 "CHAT EMAIL DISPATCH FAILED: message_id=%s",
+#                 chat_message.id,
+#             )
+
+    
+#     def _get_client_ip(self, request):
+#         """Get client IP address"""
+#         x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+#         if x_forwarded_for:
+#             ip = x_forwarded_for.split(',')[0]
+#         else:
+#             ip = request.META.get('REMOTE_ADDR')
+#         return ip
+    
+#     def _generate_session_id(self, request):
+#         """Generate session ID for guest users"""
+#         import uuid
+#         import time
+#         # Try to get existing session ID from request
+#         session_id = request.data.get('session_id')
+#         if not session_id:
+#             # Generate new session ID with guest_ prefix
+#             timestamp = int(time.time() * 1000)  # milliseconds
+#             unique_id = uuid.uuid4().hex[:8]
+#             session_id = f"guest_{timestamp}_{unique_id}"
+#         # Ensure it starts with guest_
+#         elif not session_id.startswith('guest_'):
+#             # If provided session_id doesn't start with guest_, generate a new one
+#             timestamp = int(time.time() * 1000)
+#             unique_id = uuid.uuid4().hex[:8]
+#             session_id = f"guest_{timestamp}_{unique_id}"
+#         return session_id
+    
+#     @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
+#     def recent(self, request):
+#         """
+#         Get recent messages (for polling)
+#         """
+#         # Get last message timestamp from query params
+#         last_message_time = request.query_params.get('last_message_time')
+        
+#         queryset = self.get_queryset()
+        
+#         # Filter messages after last_message_time
+#         if last_message_time:
+#             try:
+#                 from django.utils.dateparse import parse_datetime
+#                 last_time = parse_datetime(last_message_time)
+#                 if last_time:
+#                     queryset = queryset.filter(created_at__gt=last_time)
+#             except:
+#                 pass
+        
+#         # مرتب‌سازی بر اساس created_at
+#         queryset = queryset.order_by('created_at')
+        
+#         # Get last 50 messages
+#         queryset = queryset[:50]
+        
+#         serializer = self.get_serializer(queryset, many=True)
+#         return Response(serializer.data)
+    
+#     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAdminUser])
+#     def mark_read(self, request):
+#         """
+#         Mark messages as read (staff only)
+#         """
+#         message_ids = request.data.get('message_ids', [])
+#         if message_ids:
+#             ChatMessage.objects.filter(
+#                 uuid__in=message_ids,
+#                 is_read=False
+#             ).update(is_read=True)
+        
+#         return Response({'status': 'success'})
+
+
 class ChatMessageViewSet(viewsets.ModelViewSet):
     """
     ViewSet for ChatMessage - Online chat support
     """
+
     queryset = ChatMessage.objects.all()
-    permission_classes = [permissions.AllowAny]  # Allow both authenticated and guest users
+    permission_classes = [permissions.AllowAny]
+
     filter_backends = [DjangoFilterBackend, OrderingFilter]
     filterset_fields = ['is_staff', 'is_read', 'session_id']
     ordering_fields = ['created_at']
     ordering = ['created_at']
-    
+
     def get_serializer_class(self):
-        """Use different serializer for create"""
         if self.action == 'create':
             return ChatMessageCreateSerializer
         return ChatMessageSerializer
-    
+
     def get_queryset(self):
-        """Filter messages based on user or session - SECURE VERSION"""
-        from django.utils import timezone
-        
         queryset = super().get_queryset()
-        
-        # فیلتر کردن پیام‌های منقضی شده
+
         queryset = queryset.filter(
-            models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=timezone.now())
+            models.Q(expires_at__isnull=True) |
+            models.Q(expires_at__gt=timezone.now())
         )
-        
-        # اگر کاربر لاگین باشد
+
+        # Authenticated users
         if self.request.user.is_authenticated:
-            # دریافت session_id از query params
             session_id = self.request.query_params.get('session_id')
-            
+
             if session_id:
-                # اطمینان از اینکه session_id متعلق به این کاربر است
-                # session_id باید با user_id شروع شود: "user_{user_id}_..."
-                if not session_id.startswith(f"user_{self.request.user.id}_"):
-                    # session_id متعلق به این کاربر نیست - دسترسی رد می‌شود
+                if not session_id.startswith(
+                    f"user_{self.request.user.id}_"
+                ):
                     return queryset.none()
-                
-                # فقط پیام‌های این کاربر با این session_id + پیام‌های پرسنل با همین session_id
+
                 return queryset.filter(
-                    models.Q(session_id=session_id) & (
-                        models.Q(user=self.request.user) | models.Q(is_staff=True)
+                    models.Q(session_id=session_id) &
+                    (
+                        models.Q(user=self.request.user) |
+                        models.Q(is_staff=True)
                     )
                 )
-            else:
-                # اگر session_id نباشد، فقط پیام‌های این کاربر را نشان می‌دهیم
-                # و پیام‌های پرسنل که session_id آنها با session_id پیام‌های کاربر مطابقت دارد
-                user_messages = queryset.filter(
-                    user=self.request.user
-                ).exclude(session_id__isnull=True).exclude(session_id='')
-                
-                # فقط session_id هایی که متعلق به این کاربر هستند
-                valid_session_ids = []
-                for msg in user_messages:
-                    if msg.session_id and msg.session_id.startswith(f"user_{self.request.user.id}_"):
-                        valid_session_ids.append(msg.session_id)
-                
-                if valid_session_ids:
-                    # پیام‌های کاربر + پیام‌های پرسنل با session_id مشابه
-                    return queryset.filter(
-                        models.Q(user=self.request.user) | 
-                        (models.Q(is_staff=True) & models.Q(session_id__in=valid_session_ids))
+
+            user_messages = queryset.filter(
+                user=self.request.user
+            ).exclude(
+                session_id__isnull=True
+            ).exclude(
+                session_id=''
+            )
+
+            valid_session_ids = [
+                msg.session_id
+                for msg in user_messages
+                if msg.session_id.startswith(
+                    f"user_{self.request.user.id}_"
+                )
+            ]
+
+            if valid_session_ids:
+                return queryset.filter(
+                    models.Q(user=self.request.user) |
+                    (
+                        models.Q(is_staff=True) &
+                        models.Q(session_id__in=valid_session_ids)
                     )
-                else:
-                    # اگر session_id وجود نداشته باشد، فقط پیام‌های کاربر را نشان می‌دهیم
-                    return queryset.filter(user=self.request.user)
-        
-        # اگر کاربر مهمان باشد
+                )
+
+            return queryset.filter(user=self.request.user)
+
+        # Guest users
         session_id = self.request.query_params.get('session_id')
+
         if not session_id:
-            # مهمانان باید session_id داشته باشند
             return queryset.none()
-        
-        # اطمینان از اینکه session_id متعلق به مهمان است (با "guest_" شروع می‌شود)
+
         if not session_id.startswith('guest_'):
-            # session_id معتبر نیست
             return queryset.none()
-        
-        # فقط پیام‌های با این session_id (چه از مهمان چه از پرسنل)
-        # اما باید مطمئن شویم که مهمان نمی‌تواند session_id دیگران را ببیند
-        # این کار با بررسی IP یا سایر روش‌ها انجام می‌شود
-        # برای سادگی، فقط session_id را چک می‌کنیم
+
         return queryset.filter(session_id=session_id)
-    
-    
+
     def perform_create(self, serializer):
-        """Save chat message and enqueue email notification."""
-        from django.utils import timezone
+        """
+        Save chat message and enqueue notification email.
+        Similar to submit_complaint_form.
+        """
+
         from datetime import timedelta
-        from django.conf import settings
         from nasim.async_utils import enqueue
-        from nasim.email_recipients import merge_notification_emails
         from notifications.tasks import send_email_task
         import uuid
+        import time
 
         request = self.request
+        data = request.data
 
-        # Authenticated user
+        logger.warning("CHAT MESSAGE FORM REACHED")
+
+        # ---------------------------------
+        # Get client IP
+        # ---------------------------------
+
+        x_forwarded_for = request.META.get(
+            'HTTP_X_FORWARDED_FOR'
+        )
+
+        ip = (
+            x_forwarded_for.split(',')[0].strip()
+            if x_forwarded_for
+            else request.META.get('REMOTE_ADDR')
+        )
+
+        # ---------------------------------
+        # Session ID
+        # ---------------------------------
+
         if request.user.is_authenticated:
-            session_id = request.data.get('session_id')
 
-            if not session_id:
-                session_id = f"user_{request.user.id}_{uuid.uuid4().hex[:8]}"
+            session_id = data.get('session_id')
+
+            # Prevent authenticated users from using
+            # another user's session ID
+            if not session_id or not session_id.startswith(
+                f"user_{request.user.id}_"
+            ):
+                session_id = (
+                    f"user_{request.user.id}_"
+                    f"{uuid.uuid4().hex[:8]}"
+                )
 
             expires_at = timezone.now() + timedelta(hours=72)
 
             save_kwargs = {
                 'user': request.user,
-                'message_ip': self._get_client_ip(request),
+                'message_ip': ip,
                 'is_staff': False,
                 'session_id': session_id,
                 'expires_at': expires_at,
             }
 
-            if serializer.validated_data.get('metadata'):
-                save_kwargs['metadata'] = serializer.validated_data['metadata']
-
-            chat_message = serializer.save(**save_kwargs)
-
-        # Guest user
         else:
-            session_id = (
-                request.data.get('session_id')
-                or self._generate_session_id(request)
-            )
+
+            session_id = data.get('session_id')
+
+            if not session_id or not session_id.startswith('guest_'):
+                timestamp = int(time.time() * 1000)
+                unique_id = uuid.uuid4().hex[:8]
+                session_id = f"guest_{timestamp}_{unique_id}"
 
             expires_at = timezone.now() + timedelta(hours=24)
 
             save_kwargs = {
-                'message_ip': self._get_client_ip(request),
-                'session_id': session_id,
+                'message_ip': ip,
                 'is_staff': False,
+                'session_id': session_id,
                 'expires_at': expires_at,
             }
 
-            if serializer.validated_data.get('metadata'):
-                save_kwargs['metadata'] = serializer.validated_data['metadata']
+        # ---------------------------------
+        # Save metadata
+        # ---------------------------------
 
-            chat_message = serializer.save(**save_kwargs)
+        if serializer.validated_data.get('metadata'):
+            save_kwargs['metadata'] = serializer.validated_data['metadata']
 
         # ---------------------------------
-        # Send chat notification email
+        # Save chat message
         # ---------------------------------
+
+        chat_message = serializer.save(**save_kwargs)
+
+        logger.warning(
+            "CHAT MESSAGE SAVED: id=%s session_id=%s",
+            chat_message.id,
+            session_id,
+        )
+
+        # ---------------------------------
+        # Get notification recipients
+        # ---------------------------------
+
         try:
+
+            recipient_list = notification_emails_from_settings(
+                'CHAT_NOTIFICATION_EMAILS',
+                [
+                    'info@nasimair.com',
+                    'publicrelation@nasimair.com',
+                ]
+            )
+
+            recipient_list = [
+                email.strip()
+                for email in recipient_list
+                if email and email.strip()
+            ]
+
+            # Exclude blocked addresses
             blocked_emails = {
                 email.strip().lower()
                 for email in getattr(settings, 'BLOCKED_EMAILS', set())
@@ -1084,162 +1455,237 @@ class ChatMessageViewSet(viewsets.ModelViewSet):
 
             blocked_emails.add('safety@nasimair.com')
 
-            recipients = merge_notification_emails(
-                getattr(settings, 'CHAT_NOTIFICATION_EMAILS', []),
-                exclude=blocked_emails,
-            )
-
-            recipients = [
-                email.strip()
-                for email in recipients
-                if email and email.strip()
-                and email.strip().lower() not in blocked_emails
+            recipient_list = [
+                email
+                for email in recipient_list
+                if email.lower() not in blocked_emails
             ]
 
-            if not recipients:
-                logger.warning(
-                    "CHAT EMAIL SKIPPED: no recipients | message_id=%s",
-                    chat_message.id,
-                )
-                return
-
-            sender_name = chat_message.get_sender_name()
-            sender_email = chat_message.get_sender_email() or '—'
-
-            metadata = chat_message.metadata or {}
-
-            request_type = (
-                metadata.get('request_type')
-                if isinstance(metadata, dict)
-                else None
-            )
-
-            request_label = (
-                'پیگیری چمدان'
-                if request_type == 'luggage_tracking'
-                else 'چت آنلاین'
-            )
-
-            admin_base_url = getattr(
-                settings,
-                'ADMIN_BASE_URL',
-                'http://127.0.0.1:8000'
-            )
-
-            chat_admin_path = getattr(
-                settings,
-                'CHAT_ADMIN_PATH',
-                'limited-admin'
-            )
-
-            admin_url = (
-                f"{admin_base_url}/{chat_admin_path.rstrip('/')}"
-                f"/support/chatmessage/{chat_message.id}/change/"
-            )
-
-            subject = f'پیام جدید ({request_label}) — {sender_name}'
-
-            email_body = f"""پیام جدید از ویجت چت سایت
-
-    نوع: {request_label}
-    فرستنده: {sender_name}
-    ایمیل فرستنده: {sender_email}
-
-    پیام:
-    {chat_message.message}
-
-    برای مشاهده و پاسخ:
-    {admin_url}
-    """
-
-            from_email = (
-                settings.EMAIL_HOST_USER
-                or settings.DEFAULT_FROM_EMAIL
-            )
-            
-            enqueue(
-                send_email_task,
-                subject,
-                email_body,
-                list(recipients),
-                from_email,
-                True,
+            logger.warning(
+                "CHAT RECIPIENTS: message=%s recipients=%s",
+                chat_message.id,
+                recipient_list,
             )
 
         except Exception:
+
             logger.exception(
-                "CHAT EMAIL DISPATCH FAILED: message_id=%s",
+                "CHAT RECIPIENTS ERROR: message=%s",
                 chat_message.id,
             )
 
-    
-    def _get_client_ip(self, request):
-        """Get client IP address"""
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
+            recipient_list = []
+
+        # ---------------------------------
+        # Send notification email
+        # ---------------------------------
+
+        if not recipient_list:
+
+            logger.error(
+                "CHAT EMAIL SKIPPED: empty recipient list | message=%s",
+                chat_message.id,
+            )
+
         else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
-    
+
+            try:
+
+                from_email = (
+                    settings.EMAIL_HOST_USER
+                    or settings.DEFAULT_FROM_EMAIL
+                )
+
+                sender_name = chat_message.get_sender_name()
+
+                sender_email = (
+                    chat_message.get_sender_email() or '—'
+                )
+
+                metadata = chat_message.metadata or {}
+
+                request_type = (
+                    metadata.get('request_type')
+                    if isinstance(metadata, dict)
+                    else None
+                )
+
+                request_label = (
+                    'پیگیری چمدان'
+                    if request_type == 'luggage_tracking'
+                    else 'چت آنلاین'
+                )
+
+                admin_base_url = getattr(
+                    settings,
+                    'ADMIN_BASE_URL',
+                    'http://127.0.0.1:8000'
+                )
+
+                chat_admin_path = getattr(
+                    settings,
+                    'CHAT_ADMIN_PATH',
+                    'limited-admin'
+                )
+
+                admin_url = (
+                    f"{admin_base_url.rstrip('/')}/"
+                    f"{chat_admin_path.strip('/')}/"
+                    f"support/chatmessage/"
+                    f"{chat_message.id}/change/"
+                )
+
+                subject = (
+                    f'پیام جدید ({request_label}) — {sender_name}'
+                )
+
+                email_body = f"""
+پیام جدید از ویجت چت سایت
+
+نوع: {request_label}
+
+فرستنده: {sender_name}
+ایمیل فرستنده: {sender_email}
+
+پیام:
+{chat_message.message}
+
+شناسه گفتگو:
+{session_id}
+
+برای مشاهده و پاسخ:
+{admin_url}
+"""
+
+                logger.warning(
+                    "CHAT EMAIL: before enqueue | "
+                    "message=%s recipients=%s",
+                    chat_message.id,
+                    recipient_list,
+                )
+
+                task_result = enqueue(
+                    send_email_task,
+                    subject,
+                    email_body,
+                    list(recipient_list),
+                    from_email,
+                    True,
+                )
+
+                task_id = getattr(
+                    task_result,
+                    'id',
+                    None
+                )
+
+                task_state = getattr(
+                    task_result,
+                    'state',
+                    None
+                )
+
+                logger.warning(
+                    "CHAT EMAIL QUEUED: "
+                    "message=%s task_id=%s state=%s recipients=%s",
+                    chat_message.id,
+                    task_id,
+                    task_state,
+                    recipient_list,
+                )
+
+                if task_result is None:
+                    logger.error(
+                        "CHAT EMAIL TASK RESULT IS NONE: message=%s",
+                        chat_message.id,
+                    )
+
+            except Exception:
+
+                logger.exception(
+                    "CHAT EMAIL DISPATCH FAILED: message=%s",
+                    chat_message.id,
+                )
+
+    def _get_client_ip(self, request):
+        x_forwarded_for = request.META.get(
+            'HTTP_X_FORWARDED_FOR'
+        )
+
+        if x_forwarded_for:
+            return x_forwarded_for.split(',')[0].strip()
+
+        return request.META.get('REMOTE_ADDR')
+
     def _generate_session_id(self, request):
-        """Generate session ID for guest users"""
         import uuid
         import time
-        # Try to get existing session ID from request
-        session_id = request.data.get('session_id')
-        if not session_id:
-            # Generate new session ID with guest_ prefix
-            timestamp = int(time.time() * 1000)  # milliseconds
-            unique_id = uuid.uuid4().hex[:8]
-            session_id = f"guest_{timestamp}_{unique_id}"
-        # Ensure it starts with guest_
-        elif not session_id.startswith('guest_'):
-            # If provided session_id doesn't start with guest_, generate a new one
-            timestamp = int(time.time() * 1000)
-            unique_id = uuid.uuid4().hex[:8]
-            session_id = f"guest_{timestamp}_{unique_id}"
-        return session_id
-    
-    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
+
+        timestamp = int(time.time() * 1000)
+        unique_id = uuid.uuid4().hex[:8]
+
+        if request.user.is_authenticated:
+            return (
+                f"user_{request.user.id}_{unique_id}"
+            )
+
+        return f"guest_{timestamp}_{unique_id}"
+
+    @action(
+        detail=False,
+        methods=['get'],
+        permission_classes=[permissions.AllowAny]
+    )
     def recent(self, request):
         """
-        Get recent messages (for polling)
+        Get recent messages (for polling).
         """
-        # Get last message timestamp from query params
-        last_message_time = request.query_params.get('last_message_time')
-        
+
+        last_message_time = request.query_params.get(
+            'last_message_time'
+        )
+
         queryset = self.get_queryset()
-        
-        # Filter messages after last_message_time
+
         if last_message_time:
             try:
                 from django.utils.dateparse import parse_datetime
+
                 last_time = parse_datetime(last_message_time)
+
                 if last_time:
-                    queryset = queryset.filter(created_at__gt=last_time)
-            except:
+                    queryset = queryset.filter(
+                        created_at__gt=last_time
+                    )
+
+            except Exception:
                 pass
-        
-        # مرتب‌سازی بر اساس created_at
-        queryset = queryset.order_by('created_at')
-        
-        # Get last 50 messages
-        queryset = queryset[:50]
-        
-        serializer = self.get_serializer(queryset, many=True)
+
+        queryset = queryset.order_by('created_at')[:50]
+
+        serializer = self.get_serializer(
+            queryset,
+            many=True
+        )
+
         return Response(serializer.data)
-    
-    @action(detail=False, methods=['post'], permission_classes=[permissions.IsAdminUser])
+
+    @action(
+        detail=False,
+        methods=['post'],
+        permission_classes=[permissions.IsAdminUser]
+    )
     def mark_read(self, request):
         """
-        Mark messages as read (staff only)
+        Mark messages as read (staff only).
         """
+
         message_ids = request.data.get('message_ids', [])
+
         if message_ids:
             ChatMessage.objects.filter(
                 uuid__in=message_ids,
                 is_read=False
             ).update(is_read=True)
-        
+
         return Response({'status': 'success'})
