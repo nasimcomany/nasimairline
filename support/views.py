@@ -1076,30 +1076,24 @@ class ChatMessageViewSet(viewsets.ModelViewSet):
         # Send chat notification email
         # ---------------------------------
         try:
-            # blocked_emails = {
-            #     email.strip().lower()
-            #     for email in getattr(settings, 'BLOCKED_EMAILS', set())
-            #     if email and email.strip()
-            # }
+            blocked_emails = {
+                email.strip().lower()
+                for email in getattr(settings, 'BLOCKED_EMAILS', set())
+                if email and email.strip()
+            }
 
-            # blocked_emails.add('safety@nasimair.com')
+            blocked_emails.add('safety@nasimair.com')
 
-            # recipients = merge_notification_emails(
-            #     getattr(settings, 'CHAT_NOTIFICATION_EMAILS', []),
-            #     exclude=blocked_emails,
-            # )
+            recipients = merge_notification_emails(
+                getattr(settings, 'CHAT_NOTIFICATION_EMAILS', []),
+                exclude=blocked_emails,
+            )
 
-            # recipients = [
-            #     email.strip()
-            #     for email in recipients
-            #     if email and email.strip()
-            #     and email.strip().lower() not in blocked_emails
-            # ]
-
-            # 'info@nasimair.com',
-            # 'publicrelation@nasimair.com',
-            recipients = [         
-                'hamid.mohammadnian.1998@gmail.com'
+            recipients = [
+                email.strip()
+                for email in recipients
+                if email and email.strip()
+                and email.strip().lower() not in blocked_emails
             ]
 
             if not recipients:
@@ -1162,22 +1156,14 @@ class ChatMessageViewSet(viewsets.ModelViewSet):
                 settings.EMAIL_HOST_USER
                 or settings.DEFAULT_FROM_EMAIL
             )
-
-            task_result = enqueue(
+            
+            enqueue(
                 send_email_task,
                 subject,
                 email_body,
                 list(recipients),
                 from_email,
-                False,
-                queue='notify',
-            )
-
-            logger.warning(
-                "CHAT EMAIL QUEUED: message_id=%s task_id=%s recipients=%s",
-                chat_message.id,
-                getattr(task_result, 'id', None),
-                recipients,
+                True,
             )
 
         except Exception:
