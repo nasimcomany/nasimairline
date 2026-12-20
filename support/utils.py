@@ -285,6 +285,7 @@ http://127.0.0.1:8000/admin/support/chatmessage/{chat_message.id}/change/"""
 
 
 
+
 def send_chat_notification_email(chat_message):
     """
     Queue email notification to admin when a new user/guest chat message arrives.
@@ -294,6 +295,7 @@ def send_chat_notification_email(chat_message):
 
     from django.conf import settings
     from nasim.email_recipients import merge_notification_emails
+    from nasim.async_utils import enqueue
     from notifications.tasks import send_email_task
 
     blocked_chat_emails = {
@@ -320,7 +322,6 @@ def send_chat_notification_email(chat_message):
 
     sender_name = chat_message.get_sender_name()
     sender_email = chat_message.get_sender_email() or '—'
-    message_preview = chat_message.message
 
     admin_base_url = getattr(
         settings, 'ADMIN_BASE_URL', 'http://127.0.0.1:8000'
@@ -335,6 +336,7 @@ def send_chat_notification_email(chat_message):
     )
 
     metadata = getattr(chat_message, 'metadata', None) or {}
+
     request_type = (
         metadata.get('request_type')
         if isinstance(metadata, dict) else None
@@ -355,28 +357,32 @@ def send_chat_notification_email(chat_message):
 ایمیل فرستنده: {sender_email}
 
 پیام:
-{message_preview}
+{chat_message.message}
 
 برای مشاهده و پاسخ:
 {admin_url}
 """
 
     try:
-        send_email_task.delay(
-            subject=subject,
-            message=body,
-            recipient_list=recipients,
-            from_email=(
-                getattr(settings, 'EMAIL_HOST_USER', None)
-                or settings.DEFAULT_FROM_EMAIL
-            ),
-            fail_silently=False,
+        from_email = (
+            getattr(settings, 'EMAIL_HOST_USER', None)
+            or settings.DEFAULT_FROM_EMAIL
+        )
+
+        enqueue(
+            send_email_task,
+            subject,
+            body,
+            list(recipients),
+            from_email,
+            False,
         )
 
         logger.info(
             'Chat email notification queued for %s',
             recipients,
         )
+
         return True
 
     except Exception as e:
