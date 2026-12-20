@@ -15,7 +15,8 @@ from .constants import (
     MESSAGE_TYPE_CUSTOMER,
     TICKET_CATEGORY_SECURITY,  # حراست - فقط شماره تماس
 )
-from .utils import send_chat_notification_whatsapp, send_chat_notification_telegram, send_chat_notification_email
+# send_chat_notification_email
+from .utils import send_chat_notification_whatsapp, send_chat_notification_telegram
 
 
 @receiver(pre_save, sender=Ticket)

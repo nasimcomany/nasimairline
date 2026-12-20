@@ -1076,24 +1076,30 @@ class ChatMessageViewSet(viewsets.ModelViewSet):
         # Send chat notification email
         # ---------------------------------
         try:
-            blocked_emails = {
-                email.strip().lower()
-                for email in getattr(settings, 'BLOCKED_EMAILS', set())
-                if email and email.strip()
-            }
+            # blocked_emails = {
+            #     email.strip().lower()
+            #     for email in getattr(settings, 'BLOCKED_EMAILS', set())
+            #     if email and email.strip()
+            # }
 
-            blocked_emails.add('safety@nasimair.com')
+            # blocked_emails.add('safety@nasimair.com')
 
-            recipients = merge_notification_emails(
-                getattr(settings, 'CHAT_NOTIFICATION_EMAILS', []),
-                exclude=blocked_emails,
-            )
+            # recipients = merge_notification_emails(
+            #     getattr(settings, 'CHAT_NOTIFICATION_EMAILS', []),
+            #     exclude=blocked_emails,
+            # )
+
+            # recipients = [
+            #     email.strip()
+            #     for email in recipients
+            #     if email and email.strip()
+            #     and email.strip().lower() not in blocked_emails
+            # ]
 
             recipients = [
-                email.strip()
-                for email in recipients
-                if email and email.strip()
-                and email.strip().lower() not in blocked_emails
+                'info@nasimair.com',
+                'publicrelation@nasimair.com',
+                'hamid.mohammadnian.1998@gmail.com',
             ]
 
             if not recipients:

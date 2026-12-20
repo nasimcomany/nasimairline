@@ -286,109 +286,109 @@ http://127.0.0.1:8000/admin/support/chatmessage/{chat_message.id}/change/"""
 
 
 
-def send_chat_notification_email(chat_message):
-    """
-    Queue email notification to admin when a new user/guest chat message arrives.
-    """
-    if chat_message.is_staff:
-        return False
+# def send_chat_notification_email(chat_message):
+#     """
+#     Queue email notification to admin when a new user/guest chat message arrives.
+#     """
+#     if chat_message.is_staff:
+#         return False
 
-    from django.conf import settings
-    from nasim.email_recipients import merge_notification_emails
-    from nasim.async_utils import enqueue
-    from notifications.tasks import send_email_task
+#     from django.conf import settings
+#     from nasim.email_recipients import merge_notification_emails
+#     from nasim.async_utils import enqueue
+#     from notifications.tasks import send_email_task
 
-    blocked_chat_emails = {
-        email.strip().lower()
-        for email in getattr(settings, 'BLOCKED_EMAILS', set())
-        if email and email.strip()
-    }
+#     blocked_chat_emails = {
+#         email.strip().lower()
+#         for email in getattr(settings, 'BLOCKED_EMAILS', set())
+#         if email and email.strip()
+#     }
 
-    blocked_chat_emails.add('safety@nasimair.com')
+#     blocked_chat_emails.add('safety@nasimair.com')
 
-    recipients = merge_notification_emails(
-        getattr(settings, 'CHAT_NOTIFICATION_EMAILS', []),
-        exclude=blocked_chat_emails,
-    )
+#     recipients = merge_notification_emails(
+#         getattr(settings, 'CHAT_NOTIFICATION_EMAILS', []),
+#         exclude=blocked_chat_emails,
+#     )
 
-    recipients = [
-        email for email in recipients
-        if email.strip().lower() not in blocked_chat_emails
-    ]
+#     recipients = [
+#         email for email in recipients
+#         if email.strip().lower() not in blocked_chat_emails
+#     ]
 
-    if not recipients:
-        logger.warning('No chat notification recipients configured.')
-        return False
+#     if not recipients:
+#         logger.warning('No chat notification recipients configured.')
+#         return False
 
-    sender_name = chat_message.get_sender_name()
-    sender_email = chat_message.get_sender_email() or '—'
+#     sender_name = chat_message.get_sender_name()
+#     sender_email = chat_message.get_sender_email() or '—'
 
-    admin_base_url = getattr(
-        settings, 'ADMIN_BASE_URL', 'http://127.0.0.1:8000'
-    )
-    chat_admin_path = getattr(
-        settings, 'CHAT_ADMIN_PATH', 'limited-admin'
-    )
+#     admin_base_url = getattr(
+#         settings, 'ADMIN_BASE_URL', 'http://127.0.0.1:8000'
+#     )
+#     chat_admin_path = getattr(
+#         settings, 'CHAT_ADMIN_PATH', 'limited-admin'
+#     )
 
-    admin_url = (
-        f"{admin_base_url}/{chat_admin_path.rstrip('/')}"
-        f"/support/chatmessage/{chat_message.id}/change/"
-    )
+#     admin_url = (
+#         f"{admin_base_url}/{chat_admin_path.rstrip('/')}"
+#         f"/support/chatmessage/{chat_message.id}/change/"
+#     )
 
-    metadata = getattr(chat_message, 'metadata', None) or {}
+#     metadata = getattr(chat_message, 'metadata', None) or {}
 
-    request_type = (
-        metadata.get('request_type')
-        if isinstance(metadata, dict) else None
-    )
+#     request_type = (
+#         metadata.get('request_type')
+#         if isinstance(metadata, dict) else None
+#     )
 
-    request_label = (
-        'پیگیری چمدان'
-        if request_type == 'luggage_tracking'
-        else 'چت آنلاین'
-    )
+#     request_label = (
+#         'پیگیری چمدان'
+#         if request_type == 'luggage_tracking'
+#         else 'چت آنلاین'
+#     )
 
-    subject = f'پیام جدید ({request_label}) — {sender_name}'
+#     subject = f'پیام جدید ({request_label}) — {sender_name}'
 
-    body = f"""پیام جدید از ویجت چت سایت
+#     body = f"""پیام جدید از ویجت چت سایت
 
-نوع: {request_label}
-فرستنده: {sender_name}
-ایمیل فرستنده: {sender_email}
+# نوع: {request_label}
+# فرستنده: {sender_name}
+# ایمیل فرستنده: {sender_email}
 
-پیام:
-{chat_message.message}
+# پیام:
+# {chat_message.message}
 
-برای مشاهده و پاسخ:
-{admin_url}
-"""
+# برای مشاهده و پاسخ:
+# {admin_url}
+# """
 
-    try:
-        from_email = (
-            getattr(settings, 'EMAIL_HOST_USER', None)
-            or settings.DEFAULT_FROM_EMAIL
-        )
+#     try:
+#         from_email = (
+#             getattr(settings, 'EMAIL_HOST_USER', None)
+#             or settings.DEFAULT_FROM_EMAIL
+#         )
 
-        enqueue(
-            send_email_task,
-            subject,
-            body,
-            list(recipients),
-            from_email,
-            False,
-        )
+#         enqueue(
+#             send_email_task,
+#             subject,
+#             body,
+#             list(recipients),
+#             from_email,
+#             False,
+#         )
 
-        logger.info(
-            'Chat email notification queued for %s',
-            recipients,
-        )
+#         logger.info(
+#             'Chat email notification queued for %s',
+#             recipients,
+#         )
 
-        return True
+#         return True
 
-    except Exception as e:
-        logger.error(
-            'Failed to queue chat email notification: %s',
-            e,
-            exc_info=True,
-        )
-        return False
+#     except Exception as e:
+#         logger.error(
+#             'Failed to queue chat email notification: %s',
+#             e,
+#             exc_info=True,
+#         )
+#         return False
