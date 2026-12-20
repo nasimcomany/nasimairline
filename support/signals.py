@@ -207,12 +207,8 @@ def send_whatsapp_notification_on_chat_message(sender, instance, created, **kwar
         )
         telegram_thread.start()
 
-        email_thread = threading.Thread(
-            target=send_chat_notification_email,
-            args=(instance,),
-            daemon=True
-        )
-        email_thread.start()
+         # Email notification through Celery
+        send_chat_notification_email(instance)
 
 
 def cleanup_expired_chat_messages():

@@ -284,15 +284,17 @@ http://127.0.0.1:8000/admin/support/chatmessage/{chat_message.id}/change/"""
     return send_whatsapp_message(admin_whatsapp_number, whatsapp_message)
 
 
+
 def send_chat_notification_email(chat_message):
     """
-    Send email notification to admin when a new user/guest chat message arrives.
+    Queue email notification to admin when a new user/guest chat message arrives.
     """
     if chat_message.is_staff:
         return False
 
     from django.conf import settings
     from nasim.email_recipients import merge_notification_emails
+    from notifications.tasks import send_email_task
 
     blocked_chat_emails = {
         email.strip().lower()
@@ -300,46 +302,52 @@ def send_chat_notification_email(chat_message):
         if email and email.strip()
     }
 
-    # آدرس‌های دیگری که مخصوص اعلان چت باید مسدود باشند
     blocked_chat_emails.add('safety@nasimair.com')
 
     recipients = merge_notification_emails(
         getattr(settings, 'CHAT_NOTIFICATION_EMAILS', []),
         exclude=blocked_chat_emails,
     )
-    
-    # فیلتر نهایی و قطعی گیرندگان اعلان چت
+
     recipients = [
         email for email in recipients
         if email.strip().lower() not in blocked_chat_emails
     ]
-    
-    logger.warning(
-     "CHAT RECIPIENTS BEFORE SEND: %s",
-     recipients,
-    )
-    
-    if not recipients:
-        logger.warning('No CHAT_NOTIFICATION_EMAILS / ALWAYS_NOTIFY_EMAILS configured.')
-        return False
 
-    logger.warning(
-     "CHAT RECIPIENTS BEFORE SEND: %s",
-     recipients,
-    )
+    if not recipients:
+        logger.warning('No chat notification recipients configured.')
+        return False
 
     sender_name = chat_message.get_sender_name()
     sender_email = chat_message.get_sender_email() or '—'
     message_preview = chat_message.message
-    admin_base_url = getattr(settings, 'ADMIN_BASE_URL', 'http://127.0.0.1:8000')
-    chat_admin_path = getattr(settings, 'CHAT_ADMIN_PATH', 'limited-admin')
-    admin_url = f"{admin_base_url}/{chat_admin_path.rstrip('/')}/support/chatmessage/{chat_message.id}/change/"
+
+    admin_base_url = getattr(
+        settings, 'ADMIN_BASE_URL', 'http://127.0.0.1:8000'
+    )
+    chat_admin_path = getattr(
+        settings, 'CHAT_ADMIN_PATH', 'limited-admin'
+    )
+
+    admin_url = (
+        f"{admin_base_url}/{chat_admin_path.rstrip('/')}"
+        f"/support/chatmessage/{chat_message.id}/change/"
+    )
 
     metadata = getattr(chat_message, 'metadata', None) or {}
-    request_type = metadata.get('request_type') if isinstance(metadata, dict) else None
-    request_label = 'پیگیری چمدان' if request_type == 'luggage_tracking' else 'چت آنلاین'
+    request_type = (
+        metadata.get('request_type')
+        if isinstance(metadata, dict) else None
+    )
+
+    request_label = (
+        'پیگیری چمدان'
+        if request_type == 'luggage_tracking'
+        else 'چت آنلاین'
+    )
 
     subject = f'پیام جدید ({request_label}) — {sender_name}'
+
     body = f"""پیام جدید از ویجت چت سایت
 
 نوع: {request_label}
@@ -352,24 +360,29 @@ def send_chat_notification_email(chat_message):
 برای مشاهده و پاسخ:
 {admin_url}
 """
+
     try:
-        from django.core.mail import send_mail
-        from_email = settings.EMAIL_HOST_USER or settings.DEFAULT_FROM_EMAIL
-        
-        logger.warning(
-         "CHAT SENDER: %s",
-         from_email,
-        )
-        
-        send_mail(
+        send_email_task.delay(
             subject=subject,
             message=body,
-            from_email=from_email,
             recipient_list=recipients,
+            from_email=(
+                getattr(settings, 'EMAIL_HOST_USER', None)
+                or settings.DEFAULT_FROM_EMAIL
+            ),
             fail_silently=False,
         )
-        logger.info('Chat email notification sent to %s', recipients)
+
+        logger.info(
+            'Chat email notification queued for %s',
+            recipients,
+        )
         return True
+
     except Exception as e:
-        logger.error('Failed to send chat email notification: %s', e, exc_info=True)
+        logger.error(
+            'Failed to queue chat email notification: %s',
+            e,
+            exc_info=True,
+        )
         return False
