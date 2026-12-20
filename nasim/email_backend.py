@@ -10,12 +10,13 @@ logger = logging.getLogger(__name__)
 
 
 class BlockedRecipientsMixin:
-
     def send_messages(self, email_messages):
+        import os
+
         blocked = {
             email.strip().lower()
             for email in getattr(settings, 'BLOCKED_EMAILS', [])
-            if email.strip()
+            if email and email.strip()
         }
 
         allowed_messages = []
@@ -37,18 +38,19 @@ class BlockedRecipientsMixin:
 
                 setattr(message, field, allowed)
 
-            if removed:
-                logger.warning(
-                    "BLOCKED EMAIL RECIPIENTS: %s | Subject: %s",
-                    removed,
-                    message.subject,
-                )
+            logger.warning(
+                "EMAIL_BACKEND_CHECK pid=%s subject=%s blocked=%s removed=%s",
+                os.getpid(),
+                message.subject,
+                blocked,
+                removed,
+            )
 
             if message.recipients():
                 allowed_messages.append(message)
             else:
                 logger.warning(
-                    "EMAIL NOT SENT: All recipients are blocked. Subject: %s",
+                    "EMAIL_NOT_SENT: all recipients blocked. Subject=%s",
                     message.subject,
                 )
 
