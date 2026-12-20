@@ -430,11 +430,26 @@ CSRF_TRUSTED_ORIGINS = build_csrf_trusted_origins(
 )
 
 # Email Configuration
+BLOCKED_EMAILS = {
+    email.strip().lower()
+    for email in os.environ.get(
+        'BLOCKED_EMAILS',
+        'grifindorekamyar@gmail.com',
+    ).split(',')
+    if email.strip()
+}
+
 # برای دیباگ: اگر می‌خواهید ایمیل‌ها در ترمینال چاپ شوند (بدون SMTP)، در .env بگذارید: EMAIL_USE_CONSOLE=1
+# if os.environ.get('EMAIL_USE_CONSOLE', '').lower() in ('1', 'true', 'yes'):
+#     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+# else:
+#     EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+
 if os.environ.get('EMAIL_USE_CONSOLE', '').lower() in ('1', 'true', 'yes'):
-    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+    EMAIL_BACKEND = 'nasim.email_backend.ConsoleEmailBackend'
 else:
-    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_BACKEND = 'nasim.email_backend.EmailBackend'
+
 EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', 587))
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() == 'true'
