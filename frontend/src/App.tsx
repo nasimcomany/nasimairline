@@ -100,7 +100,7 @@ function App() {
                   <Route path="/support" element={<DisabledRoute />} />
                 </Routes>
               </Suspense>
-              <ChatWidget />
+              {/* <ChatWidget /> */}
               <ScrollToTopButton />
             </div>
           </Router>
