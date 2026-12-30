@@ -287,13 +287,20 @@ Invoke-WebRequest -Uri "https://nasimairlines.ir/api/support/chat/" -UseBasicPar
 
 ---
 
-## ۹. اصلاحات پیشنهادی (هنوز اعمال نشده — در صورت تأیید تیم)
+## ۹. اصلاحات کد (اعمال‌شده ۱۴۰۴/۱۰/۱۰)
 
-1. **Runflare Worker:** اضافه کردن صف `notify` (مطابق `Procfile` / `bin/celery-worker.sh`).
-2. **Beat:** یا حذف scheduler `django_celery_beat` از Runflare، یا نصب پکیج و ثبت در `INSTALLED_APPS`.
-3. **پیش‌فرض `BLOCKED_EMAILS`:** حذف hardcode kamyar از `settings.py` — فقط از env (تا در لاگ گمراه‌کننده نباشد).
-4. **یکپارچه‌سازی env:** اسکریپت یا doc deploy که env ایمیل روی همه processها validate شود.
-5. **بازگردانی چت:** فقط بعد از تأیید لاگ `CHAT RECIPIENTS` روی production؛ سپس uncomment `ChatWidget`.
+هدف: حتی اگر لیست env / payload قدیمی Celery / `merge_notification_emails` هنوز `grifindorekamyar@gmail.com` داشته باشد، آن آدرس به SMTP نرسد.
+
+1. **`nasim/email_recipients.py`:** `HARD_BLOCKED_EMAILS` ثابت (شامل kamyar). `blocked_emails()` = این مجموعه ∪ `settings.BLOCKED_EMAILS`. اعمال در `notification_emails_from_settings`، `merge_notification_emails`، `form_recipients`.
+2. **`nasim/email_backend.py`:** فیلتر نهایی To/Cc/Bcc از `blocked_emails()` (دیگر وابسته به خالی بودن env نیست).
+3. **`notifications/tasks.py`:** قبل از `send_mail` لیست را فیلتر می‌کند؛ اگر همه بلاک باشند retry نمی‌کند.
+4. **`nasim/settings.py`:** پیش‌فرض env برای `BLOCKED_EMAILS` خالی شد (بلاک دائمی در کد است). fallback چت دیگر `ALWAYS_NOTIFY_EMAILS` نیست — فقط `info@` و `publicrelation@`.
+
+باقی روی سرور (کد نیست):
+
+- Worker Runflare باید صف `notify` را بخواند (`Procfile` → `worker-notify`).
+- env روی Gunicorn و Worker یکسان و بعد از تغییر restart.
+- اگر هنوز ایمیل به kamyar رسید: قانون فوروارد Gmail روی From/`info@` را چک کنید.
 
 ---
 
@@ -320,4 +327,4 @@ Invoke-WebRequest -Uri "https://nasimairlines.ir/api/support/chat/" -UseBasicPar
 - مکالمه قبلی مرتبط در agent history: «Chat email notification bug».
 - مکالمه env فرم‌ها: `COMPLAINT_NOTIFICATION_EMAILS` قدیمی با سه gmail kamyar (آذر ۱۴۰۴).
 
-**آخرین به‌روزرسانی این سند:** ۱۴۰۴/۱۰/۰۹ — بر اساس بررسی ریپو `stage` و سایت `nasimairlines.ir`.
+**آخرین به‌روزرسانی این سند:** ۱۴۰۴/۱۰/۱۰ — فیلتر اجباری `HARD_BLOCKED_EMAILS` در recipients + backend + Celery task.

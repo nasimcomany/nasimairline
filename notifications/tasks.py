@@ -7,6 +7,8 @@ from celery import shared_task
 from django.conf import settings
 from django.core.mail import send_mail
 
+from nasim.email_recipients import blocked_emails, drop_notification_emails
+
 logger = logging.getLogger(__name__)
 
 
@@ -31,6 +33,29 @@ def send_email_task(
     fail_silently: bool = False,
 ):
     try:
+        original = list(recipient_list or [])
+        filtered = drop_notification_emails(original, *blocked_emails())
+        dropped = [e for e in original if e.strip().lower() not in {x.lower() for x in filtered}]
+        if dropped:
+            logger.warning(
+                "EMAIL RECIPIENTS FILTERED: subject=%s dropped=%s kept=%s",
+                subject,
+                dropped,
+                filtered,
+            )
+        if not filtered:
+            logger.warning(
+                "EMAIL NOT SENT: all recipients blocked. subject=%s original=%s",
+                subject,
+                original,
+            )
+            return {
+                'sent': False,
+                'count': 0,
+                'to': [],
+                'dropped': dropped,
+            }
+
         sent_count = send_mail(
             subject=subject,
             message=message,
@@ -38,7 +63,7 @@ def send_email_task(
                 from_email
                 or settings.DEFAULT_FROM_EMAIL
             ),
-            recipient_list=list(recipient_list),
+            recipient_list=filtered,
             fail_silently=fail_silently,
         )
 
@@ -50,14 +75,15 @@ def send_email_task(
         logger.info(
             "EMAIL SENT: subject=%s recipients=%s count=%s",
             subject,
-            recipient_list,
+            filtered,
             sent_count,
         )
 
         return {
             'sent': True,
             'count': sent_count,
-            'to': recipient_list,
+            'to': filtered,
+            'dropped': dropped,
         }
 
     except Exception as exc:

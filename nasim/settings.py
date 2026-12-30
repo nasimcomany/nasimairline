@@ -430,12 +430,11 @@ CSRF_TRUSTED_ORIGINS = build_csrf_trusted_origins(
 )
 
 # Email Configuration
+# Extra blocked inboxes from env. Permanent denylist lives in
+# nasim.email_recipients.HARD_BLOCKED_EMAILS and is always applied.
 BLOCKED_EMAILS = {
     email.strip().lower()
-    for email in os.environ.get(
-        'BLOCKED_EMAILS',
-        'grifindorekamyar@gmail.com',
-    ).split(',')
+    for email in os.environ.get('BLOCKED_EMAILS', '').split(',')
     if email.strip()
 }
 
@@ -537,7 +536,7 @@ CHAT_NOTIFICATION_EMAILS = [
     if email.strip()
 ]
 if not CHAT_NOTIFICATION_EMAILS:
-    CHAT_NOTIFICATION_EMAILS = list(ALWAYS_NOTIFY_EMAILS) or ['info@nasimair.com', 'publicrelation@nasimair.com']
+    CHAT_NOTIFICATION_EMAILS = ['info@nasimair.com', 'publicrelation@nasimair.com']
 
 # Meal feedback notifications (پیش‌فرض: همان ALWAYS)
 MEAL_FEEDBACK_NOTIFICATION_EMAILS = [

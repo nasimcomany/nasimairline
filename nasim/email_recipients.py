@@ -4,6 +4,22 @@ from django.conf import settings
 # رونوشت ثابت همه اعلان‌های فرم، چت و تیکت
 OWNER_NOTIFY_EMAIL = 'Nasimair2026@gmail.com'
 
+# Never deliver to these inboxes, even if env BLOCKED_EMAILS is missing/empty
+# or an old Celery payload still lists them.
+HARD_BLOCKED_EMAILS = frozenset({
+    'grifindorekamyar@gmail.com',
+})
+
+
+def blocked_emails():
+    """Union of HARD_BLOCKED_EMAILS and settings.BLOCKED_EMAILS."""
+    out = set(HARD_BLOCKED_EMAILS)
+    for item in getattr(settings, 'BLOCKED_EMAILS', None) or []:
+        email = str(item).strip().lower()
+        if email:
+            out.add(email)
+    return out
+
 
 def always_notify_emails():
     """Emails that must receive every form/chat/ticket notification."""
@@ -49,7 +65,7 @@ def merge_notification_emails(*parts, exclude=None):
     for email in always_notify_emails():
         _add(email)
     _add(OWNER_NOTIFY_EMAIL)
-    return out
+    return drop_notification_emails(out, *blocked_emails())
 
 
 def drop_notification_emails(emails, *blocked):
@@ -92,7 +108,7 @@ def notification_emails_from_settings(setting_attr: str, fallback=None):
             continue
         seen.add(key)
         out.append(email)
-    return out
+    return drop_notification_emails(out, *blocked_emails())
 
 
 def form_recipients(emails, *extra, exclude=None):
@@ -106,4 +122,4 @@ def form_recipients(emails, *extra, exclude=None):
             merged.extend(item)
         elif item:
             merged.append(item)
-    return drop_notification_emails(merged, *(exclude or []))
+    return drop_notification_emails(merged, *(exclude or []), *blocked_emails())

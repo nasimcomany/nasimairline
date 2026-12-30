@@ -2,7 +2,6 @@
 import logging
 from email.utils import parseaddr
 
-from django.conf import settings
 from django.core.mail.backends.smtp import EmailBackend as SMTPEmailBackend
 from django.core.mail.backends.console import EmailBackend as ConsoleEmailBackend
 
@@ -13,11 +12,9 @@ class BlockedRecipientsMixin:
     def send_messages(self, email_messages):
         import os
 
-        blocked = {
-            email.strip().lower()
-            for email in getattr(settings, 'BLOCKED_EMAILS', [])
-            if email and email.strip()
-        }
+        from nasim.email_recipients import blocked_emails
+
+        blocked = blocked_emails()
 
         allowed_messages = []
 
